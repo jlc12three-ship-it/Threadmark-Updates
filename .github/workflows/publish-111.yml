@@ -1,0 +1,59 @@
+name: Publish tested Threadmark 11.1 files
+on:
+  push:
+    branches: [publish/threadmark-11.1]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: threadmark-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'jlc12three-ship-it/Threadmark-Updates' && github.ref == 'refs/heads/publish/threadmark-11.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      VERIFIED_RUN: '52525145022'
+      VERIFIED_SHA: 'd59e7a09476b0f1f03a2fe0005c29269cd506f74'
+      EXPECTED_SETUP: 'f65b126636cea1ca530957fe4ddc1235671856c389bb57434a4500193e08ea68'
+      EXPECTED_DELTA: '3e361320e584eecb0660f1baf23687c6e72fd22851774dd8a6765afd0251b2e1'
+    steps:
+      - name: Verify the immutable Windows qualification run
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/$VERIFIED_RUN" > run.json
+          jq -e --arg sha "$VERIFIED_SHA" '.head_sha==$sha and .conclusion=="success" and .head_branch=="verify/threadmark-11.1" and .path==".github/workflows/speech-111.yml"' run.json
+          gh run download "$VERIFIED_RUN" -R "$REPO" -n Threadmark-11.1-tested -D dist
+          cd dist
+          echo "$EXPECTED_SETUP  Threadmark-11.1-Setup.exe" | sha256sum --check -
+          echo "$EXPECTED_DELTA  Threadmark-11.1-Update-from-11.0.1.zip" | sha256sum --check -
+          unzip -tq Threadmark-11.1-Update-from-11.0.1.zip
+          jq -e --arg hash "$EXPECTED_DELTA" '.base=="11.0.1" and .version=="11.1" and .sha256==$hash' delta.json
+      - name: Stage the verified delta and retain the previous signed feed
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          name=Threadmark-11.1-Update-from-11.0.1.zip
+          if gh api "repos/$REPO/contents/$name" > existing.json 2>/dev/null; then
+            jq -r .content existing.json | base64 -d | sha256sum | grep -F "$EXPECTED_DELTA"
+          else
+            python3 -c "import base64,json,sys;print(json.dumps({'message':'Stage tested Threadmark 11.1 speech update','branch':'main','content':base64.b64encode(open(sys.argv[1],'rb').read()).decode()}))" "$name" | gh api --method PUT "repos/$REPO/contents/$name" --input - --jq .content.sha
+          fi
+          gh api "repos/$REPO/contents/$name" --jq .content | base64 -d | sha256sum | grep -F "$EXPECTED_DELTA"
+      - name: Publish the exact Windows installer and independently download it
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          tag=v11.1
+          if ! gh release view "$tag" -R "$REPO" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$REPO" --target "$VERIFIED_SHA" --draft --title "Threadmark 11.1 for Windows x64" --notes "Threadmark 11.1 adds source-language transcription and rechecks in Italian and Slovak. Choose Spoken language when importing, recording or queueing files. Turbo and Full support all three languages. The optional Small Multilingual model offers a lighter English and Italian option. Efficient mode limits additional decoding and keeps word timings. Thorough mode is available for more alternatives. On suitable devices speaker detection runs alongside recognition. New automatic processing tries compatible NVIDIA CUDA and falls back to CPU. Existing processor preferences are retained. Overview reports actual speed. English analysis and automated overlap suggestions remain language-limited. Performance varies by hardware and recording. Existing 11.0.1 installations can update through the signed feed. Projects and settings are retained. Optional models download on first use. Windows Authenticode is not configured." Threadmark-11.1-Setup.exe Threadmark-11.1-Setup.exe.sha256
+          fi
+          gh release download "$tag" -R "$REPO" -p 'Threadmark-11.1-Setup.exe' -D checked
+          echo "$EXPECTED_SETUP  checked/Threadmark-11.1-Setup.exe" | sha256sum --check -
+          gh release edit "$tag" -R "$REPO" --draft=false --latest
+          curl -fLsS --retry 5 --retry-all-errors "https://github.com/$REPO/releases/download/$tag/Threadmark-11.1-Setup.exe" -o public.exe
+          echo "$EXPECTED_SETUP  public.exe" | sha256sum --check -
+          echo "PASS published Windows release and SHA-256 verified"
