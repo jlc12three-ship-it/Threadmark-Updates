@@ -233,6 +233,139 @@ def read_words(audio, model, start, stop, inside, hotwords, beam):''')
            ">11.1</small>")
     change("web/app.js", "id=appVersion>11.0.1</span>",
            "id=appVersion>11.1</span>")
+    change("web/app.js", "const modelNames = {",
+           r'''const speechLanguages = { en: "English", it: "Italian · Italiano", sk: "Slovak · Slovenčina" };
+const modelNames = {''')
+    change("web/app.js", "    '<label>English speech model<select name=\"model\" aria-describedby=\"model-advice\">' +",
+           r'''    '<label>Spoken language<select name="language" aria-describedby="language-hint">' +
+    Object.entries(speechLanguages).map(([id, name]) =>
+      '<option value="' + id + '"' + (id === (defaults.language || "en") ? " selected" : "") + ">" + name + "</option>"
+    ).join("") + '</select></label>' +
+    '<div class="speaker-help tiny" id="language-hint" role="status" hidden></div>' +
+    '<label>Speech model<select name="model" aria-describedby="model-advice">' +''')
+    change("web/app.js", "    '<label>Speakers<select name=\"speakers\">' +",
+           r'''    '<div id="turbo-detail" hidden><label>Turbo decoding<select name="detail" aria-describedby="detail-hint">' +
+    '<option value="efficient">Efficient</option><option value="thorough"' +
+    (defaults.detail === "thorough" ? " selected" : "") + '>Thorough</option></select></label>' +
+    '<div class="speaker-help tiny" id="detail-hint">Efficient limits repeat passes. Thorough checks more alternatives. Both retain word timings and speaker labels.</div></div>' +
+    '<label>Speakers<select name="speakers">' +''')
+    change("web/app.js", r'''    const explain = () => {
+      const compact''',
+           r'''    const language = $("#form select[name=language]");
+    const hint = $("#language-hint");
+    const detail = $("#turbo-detail");
+    let englishModel = recogniser.value;
+    const explain = () => {
+      const english = language.value === "en";
+      if (english) englishModel = recogniser.value;
+      hint.hidden = english;
+      if (!english) {
+        const download = recogniser.value === "turbo" && !models.includes("turbo");
+        hint.textContent = (download ? "Turbo downloads 1.62 GB on first use. " : "") +
+          "Transcribes in " + speechLanguages[language.value].split(" · ")[0] +
+          ". Automatic overlap suggestions and English analysis tools are designed for English speech.";
+      }
+      detail.hidden = !["turbo", "turbo-int8"].includes(recogniser.value);
+      const compact''')
+    change("web/app.js", r'''    recogniser.addEventListener("change", explain);
+    explain();''',
+           r'''    const selectLanguage = () => {
+      const english = language.value === "en";
+      const previous = recogniser.value;
+      for (const option of recogniser.options) {
+        option.disabled = !english && option.value.endsWith(".en");
+      }
+      if (!english && previous.endsWith(".en")) {
+        recogniser.value = ["turbo", "turbo-int8", "large-v3", "large-v3-int8"]
+          .find(id => models.includes(id)) || "turbo";
+      } else if (english) {
+        recogniser.value = englishModel;
+      }
+      explain();
+    };
+    language.addEventListener("change", selectLanguage);
+    recogniser.addEventListener("change", explain);
+    selectLanguage();''')
+    change("web/app.js", "<span>Base works offline. Small and Turbo download on first use.</span>",
+           "<span>Audio stays on this device. Only missing models download.</span>")
+    change("web/app.js", "Cross-check unclear speakers with CAM++ and ResNet. Check up to eight short overlaps per mixed recording using Base English.",
+           "English recordings only. Cross-check unclear speakers with CAM++ and ResNet and review up to eight short overlaps using Base English.")
+    change("web/studio.js", "              model: settings.model,",
+           r'''              model: settings.model,
+              language: settings.language,
+              detail: settings.detail,''')
+    change("web/studio.js", "  if (kind === \"json\") return { segments, notes, title, duration, reports, speakerColors };",
+           r'''  if (kind === "json") return { segments, notes, title, duration, reports, speakerColors,
+    ...(project.language ? { language: project.language } : {}) };''')
+    change("web/studio.js", "  const ids = Object.keys(modelNames).filter(id => models.includes(id));",
+           r'''  const english = !project?.language || project.language === "en";
+  const ids = Object.keys(modelNames).filter(id => models.includes(id) && (english || !id.endsWith(".en")));''')
+    change("web/studio.js", r'''        modelNames[p.model],
+        e.backend,''',
+           r'''        speechLanguages[p.language || e.language],
+        modelNames[p.model],
+        ["turbo", "turbo-int8"].includes(p.model) && e.detail ?
+          (e.detail === "efficient" ? "Efficient" : "Thorough") : "",
+        e.backend,''')
+    change("web/studio.js", "    audioProcessingDetails(e) +",
+           r'''    (e.timings ? "<p>" + esc([
+      "Recognition " + durationLabel(e.timings.recognition),
+      e.timings.parallel ? "Speaker detection ran in parallel" : "Sequential processing",
+      "Final checks " + durationLabel(e.timings.finalChecks),
+    ].join(" · ")) + "</p>" : "") +
+    audioProcessingDetails(e) +''')
+    change("web/studio.js", "  const clean = mode === \"Clean\"",
+           "  const clean = mode === \"Clean\" && (!project?.language || project.language === \"en\")")
+    change("web/matching.js", "    installedReaders(\"base.en\") +",
+           "    installedReaders(item.language && item.language !== \"en\" ? item.model : \"base.en\") +")
+    change("formats.py", "        \"title\": \" \".join(title.splitlines()),",
+           r'''        "title": " ".join(title.splitlines()),
+        **({"language": raw["language"]} if raw.get("language") in ("en","it","sk") else {}),''')
+    change("engine/transcription_overlap.py", r'''    if beam == 3 and efficient(model):
+        beam = 1
+    segments, _ = model.transcribe(
+        snippet, language=current(), task="transcribe", beam_size=beam, word_timestamps=True,
+        hotwords=hotwords or None, condition_on_previous_text=False, temperature=0.0)''',
+           r'''    options = dict(language=current(), task="transcribe", word_timestamps=True,
+                   hotwords=hotwords or None, condition_on_previous_text=False, temperature=0.0)
+    if beam == 3 and efficient(model):
+        # Each input is an existing, overlapping, at-most-30s window. Use the
+        # fixed clip API so that a trailing pause does not trigger a second
+        # padded encoder pass. Token alignment still supplies timed words.
+        from faster_whisper import BatchedInferencePipeline
+        pipeline = BatchedInferencePipeline(model)
+        seconds = len(snippet) / SAMPLE_RATE
+        segments, _ = pipeline.transcribe(
+            snippet, clip_timestamps=[{"start":0, "end":seconds}], vad_filter=False,
+            beam_size=1, batch_size=1, without_timestamps=True, **options)
+        segments = list(segments)
+        # Do not pass through silence guesses, repeated loops or a failed
+        # alignment. Revert this one clip to the original decoder.
+        if not segments or any(
+                not seg.words or seg.compression_ratio > 2.4 or seg.avg_logprob < -1
+                or seg.no_speech_prob > .6 or seg.words[-1].end > seconds+.2
+                for seg in segments):
+            segments, _ = model.transcribe(snippet, beam_size=3, **options)
+    else:
+        segments, _ = model.transcribe(snippet, beam_size=beam, **options)''')
+    change("engine/transcription_overlap.py", r'''    if retry and efficient(model):
+        retry = any(w["probability"] < .5 or w["end"]-w["start"] >= 4 for w in stretched)''',
+           r'''    if retry and efficient(model):
+        retry = any(w["probability"] < .35 and w["end"]-w["start"] >= 2 for w in stretched)
+        if not retry:
+            for word in stretched:
+                if word["probability"] < .5:
+                    word["check_text"] = True''')
+    change("engine/transcription_overlap.py", "    weak = [i for i,w in enumerate(words) if w[\"probability\"] < .35]",
+           r'''    weak = [i for i,w in enumerate(words) if w["probability"] < .35]
+    if efficient(model):
+        # Review suggestions are available via the full-context section
+        # recheck. Keep each low-confidence word marked on the transcript.
+        return words,cuts''')
+    change("engine/transcription_overlap.py", "        if weak and not efficient(model):",
+           "        if weak:")
+    change("web/app.js", "\". Automatic overlap suggestions and English analysis tools are designed for English speech.\"",
+           "\". Automatic overlap suggestions are off. Analysis tools are designed for English.\"")
     shutil.copyfile(Path(__file__).parent/'additions/engine/speech_language.py',app/'engine/speech_language.py')
     for file in [*app.glob("*.py"),*app.glob("engine/*.py")]:
         compile(file.read_bytes(),file.name,"exec")

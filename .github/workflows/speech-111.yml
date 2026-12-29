@@ -9,7 +9,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 42
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Download, verify and unpack Threadmark 11.0.1
@@ -35,6 +35,12 @@ jobs:
           if ($LASTEXITCODE) { throw "Overlay failed" }
           node --check web/app.js
           node --check web/studio.js
+      - name: Exercise the embedded timing, join and speaker regression tests
+        working-directory: baseline/App
+        run: |
+          $env:THREADMARK_HOME="$env:RUNNER_TEMP\Threadmark QA"
+          $env:FFMPEG=(Resolve-Path runtime/site/imageio_ffmpeg/binaries/ffmpeg*.exe).Path
+          runtime/python.exe -B -X utf8 -m unittest discover -s engine -p 'test_*.py'
       - name: Measure English, Italian and Slovak with local Turbo
         working-directory: baseline/App
         run: python -X utf8 -u ../../speech/compare.py
