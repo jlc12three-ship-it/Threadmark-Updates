@@ -453,6 +453,40 @@ const modelNames = {''')
 
         if not segments or missing_speech() or any(
                 not seg.words''')
+    change("engine/transcription_overlap.py", "beam_size=3, batch_size=1, without_timestamps=False, **options)",
+           "beam_size=2, batch_size=1, without_timestamps=True, **options)")
+    change("engine/inference.py", r'''    cap = 6
+    if mode == "quiet":''',
+           r'''    cores = _logical_cpus()
+    cap = 6
+    if model in ("turbo", "turbo-int8", "large-v3", "large-v3-int8", "small"):
+        # Keep capacity for the display and voice detector on larger PCs.
+        if cores >= 12:
+            cap = min(10 if mode == "wide" else 8, cores-3)
+        elif cores == 4 and mode == "balanced":
+            cap = 4
+    if mode == "quiet":''')
+    change("engine/inference.py", "    return min(cap, max(1, _logical_cpus() - 1))",
+           r'''    if cap == 4 and cores == 4:
+        return 4
+    return min(cap, max(1, cores-1))''')
+    change("engine/channels.py", "threads = min(6, max(1, int(os.getenv(\"OMP_NUM_THREADS\", \"2\"))))",
+           "threads = min(10, max(1, int(os.getenv(\"OMP_NUM_THREADS\", \"2\"))))")
+    change("web/app.js", "CPU · Up to six speech decoder threads",
+           "CPU · Up to ten speech decoder threads")
+    change("desktop_check.py", "    \"small.en\": \"Small English\",",
+           r'''    "small.en": "Small English",
+    "small": "Small Multilingual",''')
+    change("desktop_check.py", r'''            "--model",
+            model,''',
+           r'''            "--model",
+            model,
+            "--detail",
+            "efficient",''')
+    change("desktop_check.py", "Threadmark 10.3 · Compare installed models",
+           "Threadmark 11.1 · Compare installed models")
+    change("desktop_check.py", "Threadmark 10.3 · Local speed check",
+           "Threadmark 11.1 · Local speed check")
     shutil.copyfile(Path(__file__).parent/'additions/engine/speech_language.py',app/'engine/speech_language.py')
     for file in [*app.glob("*.py"),*app.glob("engine/*.py")]:
         compile(file.read_bytes(),file.name,"exec")
