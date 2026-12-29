@@ -12,7 +12,7 @@ DIR.mkdir(exist_ok=True)
 FF=next((APP/'runtime/site/imageio_ffmpeg/binaries').glob('ffmpeg*.exe'))
 PIN='4683b04af03d2d9549064c7d72060a9a94bb6046'
 URL='https://huggingface.co/datasets/google/fleurs/resolve/'+PIN+'/data/'
-def test_set(locale,seconds):
+def test_set(locale,seconds,skip=0):
     prefix=URL+locale+'/'
     with urllib.request.urlopen(prefix+'dev.tsv',timeout=80) as response:
         rows={r[1]:r for line in response if len(r:=line.decode('utf8').strip().split('\t'))==7}
@@ -26,6 +26,7 @@ def test_set(locale,seconds):
                 row=rows.get(m.name.rsplit('/',1)[-1])
                 if not row or row[0] in seen or not m.isfile() or not 0<m.size<3000000:continue
                 seen.add(row[0])
+                if len(seen)<=skip:continue
                 samples=subprocess.check_output([FF,'-nostdin','-v','error','-protocol_whitelist','pipe','-f','wav','-i','pipe:0','-map','0:a:0','-ar','16000','-ac','1','-f','s16le','-'],input=z.extractfile(m).read(),timeout=20)
                 assert samples
                 pcm.extend(samples)
