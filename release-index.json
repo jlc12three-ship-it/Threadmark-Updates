@@ -1,0 +1,11 @@
+{
+  "latest": "10.3",
+  "approved": [
+    {
+      "base": "10.2",
+      "version": "10.3",
+      "size": 7621187,
+      "sha256": "9253b3c380dc18a7dfc94127eb620b7f39595dcf2485fa66e76d4c74a1d3d838"
+    }
+  ]
+}
