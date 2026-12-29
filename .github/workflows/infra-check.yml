@@ -1,0 +1,26 @@
+name: Threadmark infrastructure validation
+on:
+  push:
+    branches: [infra/threadmark-reset]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: threadmark-infra-check
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check archived source and update integrity
+        run: python infrastructure/recover.py
+      - name: Test desktop infrastructure
+        if: hashFiles('infrastructure/verify.py') != ''
+        run: python infrastructure/verify.py
