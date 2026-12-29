@@ -12,8 +12,10 @@ SHORT = {
 def validate(language, model):
     if not isinstance(language, str) or language not in LANGUAGES:
         raise ValueError("Choose English, Italian or Slovak for this recording.")
-    if language != "en" and model not in MULTILINGUAL:
-        raise ValueError("Italian and Slovak require Small Multilingual, Turbo or Full, including their Compact versions.")
+    if language == "sk" and (model == "small" or model not in MULTILINGUAL):
+        raise ValueError("For Slovak choose Turbo or Full. Their Compact versions also work.")
+    if language == "it" and model not in MULTILINGUAL:
+        raise ValueError("For Italian choose Small Multilingual, Turbo or Full.")
     return language
 
 

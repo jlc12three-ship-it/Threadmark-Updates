@@ -65,7 +65,10 @@ def test(home):
         assert form.locator("#turbo-detail").is_visible()
         lang.select_option('en')
         assert reader.input_value()=='base.en' and not form.locator("#turbo-detail").is_visible()
+        lang.select_option('it')
+        reader.select_option('small')
         lang.select_option('sk')
+        assert reader.input_value()=='turbo' and reader.locator('option:disabled').count()==3
         form.locator("select[name=detail]").select_option('thorough')
         form.locator("button[type=submit]").click()
         p.locator("#dialog").wait_for(state="hidden")

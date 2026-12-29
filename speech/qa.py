@@ -20,7 +20,10 @@ def checks(home):
         for model in ['base.en','small.en']:
             reject(lambda:w.settings(model,1,lang))
         for model in sl.MULTILINGUAL:
-            assert w.settings(model,0,lang)['language']==lang
+            if model=='small' and lang=='sk':
+                reject(lambda:w.settings(model,0,lang))
+            else:
+                assert w.settings(model,0,lang)['language']==lang
     for bad in ['de','sl','it-IT','en ','',None,[]]:
         reject(lambda:w.settings("turbo",1,bad))
     reject(lambda:w.settings('turbo',1,'it','other'))

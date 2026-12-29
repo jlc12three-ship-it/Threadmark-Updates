@@ -487,6 +487,56 @@ const modelNames = {''')
            "Threadmark 11.1 · Compare installed models")
     change("desktop_check.py", "Threadmark 10.3 · Local speed check",
            "Threadmark 11.1 · Local speed check")
+    change("web/app.js", "const speechLanguages =",
+           r'''function supportsSpeech(id, language) {
+  return !language || language === "en" ||
+    (!id.endsWith(".en") && !(language === "sk" && id === "small"));
+}
+const speechLanguages =''')
+    change("web/app.js", "option.disabled = !english && option.value.endsWith(\".en\");",
+           "option.disabled = !supportsSpeech(option.value, language.value);")
+    change("web/app.js", "if (!english && previous.endsWith(\".en\")) {",
+           "if (!supportsSpeech(previous, language.value)) {")
+    change("web/app.js", "          .find(id => models.includes(id)) || \"turbo\";",
+           "          .find(id => supportsSpeech(id, language.value) && models.includes(id)) || \"turbo\";")
+    change("web/app.js", "        hint.textContent = (download ? \"Turbo downloads 1.62 GB on first use. \" : \"\") +",
+           r'''        hint.textContent = (download ? "Turbo downloads 1.62 GB on first use. " : "") +
+          (language.value === "sk" ? "Choose Turbo or Full for Slovak. " : "") +''')
+    change("web/app.js", "Small Multilingual uses less processing power. Efficient limits repeat passes. Thorough checks more alternatives. Both retain word timings and speaker labels.",
+           "Efficient limits repeat passes. Thorough checks more alternatives. Both keep word timings and speaker labels.")
+    change("web/studio.js", r'''  const english = !project?.language || project.language === "en";
+  const ids = Object.keys(modelNames).filter(id => models.includes(id) && (english || !id.endsWith(".en")));''',
+           "  const ids = Object.keys(modelNames).filter(id => models.includes(id) && supportsSpeech(id, project?.language));")
+    change("web/app.js", "      hint.hidden = english;",
+           r'''      hint.hidden = english && recogniser.value !== "small";
+      if (english && !hint.hidden) hint.textContent = "Small Multilingual is a lighter option for English and Italian. Use Turbo for Slovak.";''')
+    change("pdf_export.py", "def _widths(bold):",
+           r'''# Additional Slovak characters outside WinAnsi. Reserve non-whitespace
+# single-byte positions inaccessible to raw text. PDF viewers use the
+# Adobe glyph names for both rendering and text selection.
+_SK = "ČčĎďĹĺĽľŇňŔŕŤť"
+_SK_TABLE = str.maketrans(_SK, "".join(map(chr,range(14,14+len(_SK)))))
+_SK_ENCODING = (b"<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences "
+                b"[14 /Ccaron /ccaron /Dcaron /dcaron /Lacute /lacute /Lcaron /lcaron "
+                b"/Ncaron /ncaron /Racute /racute /Tcaron /tcaron] >>")
+
+
+def _widths(bold):''')
+    change("pdf_export.py", "            return text.encode(\"cp1252\")",
+           "            return text.translate(_SK_TABLE).encode(\"cp1252\")")
+    change("pdf_export.py", "    page_ids, entries = [], []",
+           r'''    if any(glyph in unicodedata.normalize("NFC",title) for glyph in _SK) or any(
+            re.search("[ČčĎďĹĺĽľŇňŔŕŤť]",unicodedata.normalize("NFC",line)) for _,line in lines):
+        for i in (2,3):
+            objects[i] = objects[i].replace(b"/WinAnsiEncoding",_SK_ENCODING)
+    page_ids, entries = [], []''')
+    change("pdf_export.py", r'''    if any(glyph in unicodedata.normalize("NFC",title) for glyph in _SK) or any(
+            re.search("[ČčĎďĹĺĽľŇňŔŕŤť]",unicodedata.normalize("NFC",line)) for _,line in lines):''',
+           r'''    if not isinstance(lines,(list,tuple)):
+        lines = list(lines)
+    special = re.compile("[" + _SK + "]")
+    if special.search(unicodedata.normalize("NFC", title)) or any(
+            special.search(unicodedata.normalize("NFC",line)) for _,line in lines):''')
     shutil.copyfile(Path(__file__).parent/'additions/engine/speech_language.py',app/'engine/speech_language.py')
     for file in [*app.glob("*.py"),*app.glob("engine/*.py")]:
         compile(file.read_bytes(),file.name,"exec")
