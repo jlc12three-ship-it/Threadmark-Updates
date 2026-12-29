@@ -1,0 +1,86 @@
+name: Threadmark Turbo decoding trials
+on:
+  push:
+    branches: [verify/threadmark-112-profiles]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [greedy, overlap, threads, spin]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download, verify and unpack Threadmark 11.1
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.1/Threadmark-11.1-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == 'f65b126636cea1ca530957fe4ddc1235671856c389bb57434a4500193e08ea68'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Compare matched Turbo paths with independent checkpoints
+        working-directory: baseline/App
+        shell: python
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          import sys,os,subprocess
+          from pathlib import Path
+          sys.path.insert(0,'../../speech')
+          from fixtures import test_set,models
+          from measure import run
+          models()
+          test_set('en_us',131)
+          engine=Path('engine/transcription_overlap.py')
+          worker=Path('engine/run.py')
+          name=os.environ['PROFILE']
+          print(subprocess.check_output(['powershell','-NoProfile','(Get-CimInstance Win32_Processor) | Select Name, NumberOfCores, NumberOfLogicalProcessors']).decode(errors='ignore'))
+          s=engine.read_text(encoding='utf8')
+          s=s.replace('segments, _ = model.transcribe(snippet, beam_size=3, **options)', 'print("FALLBACK",start,file=__import__("sys").stderr)\n            segments, _ = model.transcribe(snippet, beam_size=3, **options)')
+          w=worker.read_text(encoding='utf8')
+          w=w.replace('    ready = time.monotonic()', '''    ready = time.monotonic()
+              def trace(fn):
+                  orig=getattr(model,fn)
+                  def timed(*a,**kw):
+                      st=time.monotonic()
+                      result=orig(*a,**kw)
+                      print("COST",fn,round(time.monotonic()-st,3),file=sys.stderr)
+                      return result
+                  setattr(model,fn,timed)
+              for fn in ("encode","add_word_timestamps"):
+                  trace(fn)''')
+          mf=Path('../../speech/measure.py')
+          m=mf.read_text(encoding='utf8').replace('        events=', '''        costs=r.stderr.decode(errors="ignore").splitlines()
+                  for metric in ["encode","add_word_timestamps"]:
+                      values=[float(v.split()[-1]) for v in costs if v.startswith("COST "+metric+" ")]
+                      print("METRIC",label,metric,len(values),round(sum(values),3),"fallbacks",sum(x.startswith('FALLBACK') for x in costs),flush=True)
+                  events=''')
+          scope={}
+          scope['__name__']='bench'
+          exec(m,scope)
+          run=scope['run']
+          for variant in ['11.1',name]:
+              t=s
+              a=w
+              if variant=='greedy': t=s.replace('beam_size=2, batch_size=1', 'beam_size=1, batch_size=1')
+              if variant=='overlap': t=s.replace('OVERLAP = 5','OVERLAP = 3')
+              if variant=='threads': a=w.replace('THREADS = thread_budget(os.getenv("THREADMARK_MODEL_ID", "base.en"))','THREADS = 2')
+              if variant=='spin': a=w.replace('"PASSIVE"','"ACTIVE"').replace('"KMP_BLOCKTIME", "0"','"KMP_BLOCKTIME", "1"')
+              engine.write_text(t,encoding='utf8')
+              worker.write_text(a,encoding='utf8')
+              doc,score=run(variant,flags=('--detail','efficient'))
+              print('STATS', variant, 'gaps',sum('Possible gap' in seg['flags'] for seg in doc['segments']),flush=True)
