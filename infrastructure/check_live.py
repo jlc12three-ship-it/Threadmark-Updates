@@ -54,3 +54,51 @@ with tempfile.TemporaryDirectory() as tmp:
     assert log.count("Up to date 11.0.1 11.0.1")>=2 and "Continuing offline" not in log
     assert not list((home/"Updates/Inbox").glob("*.zip"))
     print("PASS installed public setup, two automatic live checks, no package re-download",flush=True)
+
+    from build import compile_cs, HERE
+    from gui import controls,user
+    import subprocess
+    app=folder/"App"
+    py=app/"runtime/python.exe"
+    ff=app/"runtime/site/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v9.0.2.exe"
+    published=dict(env,THREADMARK_HOME=str(inbox/"Speech check"),FFMPEG=str(ff),HF_HUB_OFFLINE='1',
+        HF_HUB_DISABLE_TELEMETRY='1',TOKENIZERS_PARALLELISM='false',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='2')
+    subprocess.run([py,'-B','-X','utf8','-u','desktop_check.py'],env=published,cwd=app,timeout=300,check=True)
+    print("PASS packaged speech runtime",flush=True)
+    # Simulate a startup process terminating on a hosted machine.
+    server=app/"server.py"
+    source=server.read_bytes()
+    try:
+        server.write_bytes(b"raise SystemExit(17)\n")
+        p=subprocess.Popen([folder/"Threadmark.exe"],cwd=folder,env=env)
+        try:
+            for _ in range(150):
+                win=controls(p.pid)
+                if "Could not finish" in win:
+                    user.PostMessageW(win["Could not finish"][1],0x10,0,0)
+                    assert p.wait(timeout=15)==0
+                    break
+                time.sleep(.2)
+            else:raise RuntimeError("No recovery prompt")
+            errors=(home/"Logs/launcher.log").read_text(encoding="utf-8")
+            assert "Process exit 17" in errors and "Operation stopped" in errors
+            assert "127.0.0.1" not in errors
+        finally:
+            if p.poll() is None:p.kill();p.wait()
+    finally:
+        server.write_bytes(source)
+    live(folder,env,"11.0.1",True)
+    print("PASS simulated early server exit, local log, recovery window and relaunch")
+    text=(HERE/'Desktop.cs').read_text(encoding='utf8').replace('11.0.1.0','11.0.2.0')
+    (ROOT/'Next.cs').write_text(text,encoding='utf8')
+    compile_cs(ROOT/"Next.exe","Shell.cs","SetupCore.cs",ROOT/"Next.cs")
+    probe=inbox/"Isolated test data"
+    (probe/"projects").mkdir(parents=True)
+    (probe/"projects"/"keep.txt").write_bytes(b"preserved")
+    testenv=dict(os.environ,THREADMARK_HOME=str(probe),FFMPEG=str(ff))
+    live(folder,testenv,"11.0.1",True)
+    original=(app/"publisher.json").read_bytes()
+    try:
+        subprocess.run([py,"-B","-X","utf8","-u",HERE/"cycle.py",ROOT],cwd=app,env=testenv,timeout=260,check=True)
+    finally:
+        (app/"publisher.json").write_bytes(original)

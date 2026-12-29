@@ -17,6 +17,9 @@ def exercise(t):
     pub=subprocess.check_output([openssl,"pkey","-in",key,"-pubout","-outform","DER"])[-32:]
     gate.FEED=dict(url="https://unit.invalid/channel",publicKey=pub.hex())
     gate.KEY=pub
+    # Disposable copy on a hosted runner only. The test key is never published.
+    assert os.getenv("GITHUB_ACTIONS")=="true" and os.getenv("RUNNER_ENVIRONMENT")=="github-hosted"
+    (root/"publisher.json").write_text(json.dumps(gate.FEED),encoding="utf8")
     pkg=t/"change.zip"
     files=[]
     changed={"release.py":(root/"release.py").read_bytes().replace(b'11.0.1',b'11.0.2'),
@@ -85,6 +88,30 @@ def exercise(t):
             assert gate.matches(u,nxt,True)
             assert digest(u.folder(nxt)/'Threadmark.exe')==hashlib.sha256(changed['Threadmark.exe']).hexdigest()
             print("PASS child process launch, updated launcher, normal quit",flush=True)
+            # Start the original desktop shortcut target and wait for the new
+            # executable to record its own version and serve the updated child.
+            log=data/"Logs/launcher.log"
+            env=dict(os.environ)
+            env['PATH']=env['WINDIR']+"\\System32;"+env['WINDIR']
+            with patch.object(feed.http.client,'HTTPSConnection',original):
+                proc=subprocess.Popen([root.parent/'Threadmark.exe'],cwd=root.parent,env=env)
+                assert proc.wait(timeout=35)==0
+                for _ in range(300):
+                    try:
+                        with (data/'session').open('rb') as f:f.seek(1);url=f.read(512).decode('ascii').strip()
+                        if url.startswith("http://127.0.0.1:"):
+                            open_and_close(url)
+                            break
+                    except (OSError,ValueError):pass
+                    time.sleep(.2)
+                else:raise RuntimeError("The updated launcher did not open the child")
+                for _ in range(130):
+                    lines=log.read_text(encoding="utf-8")
+                    if nxt+" Process exit 0" in lines:break
+                    time.sleep(.2)
+                assert nxt+" Launcher opened" in lines and nxt+" Process exit 0" in lines
+                print("PASS original launcher invoked updated executable, server and normal exit")
+                time.sleep(.65)
             before=len(downloads)
             notice=sign(nxt,nxt)
             for _ in range(2):
