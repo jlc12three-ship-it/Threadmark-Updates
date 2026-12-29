@@ -1,0 +1,3 @@
+infrastructure/** text eol=lf
+*.zip binary
+*.release binary
