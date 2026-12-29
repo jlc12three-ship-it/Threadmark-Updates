@@ -32,7 +32,7 @@ jobs:
         working-directory: baseline/App
         shell: python
         run: |
-          # AMI Meeting Corpus. https://groups.inf.ed.ac.uk/ami/ CC BY 4.0
+          # AMI Meeting Corpus, Carletta et al. (2005), AMI Consortium / University of Edinburgh. https://groups.inf.ed.ac.uk/ami/ CC BY 4.0
           # https://creativecommons.org/licenses/by/4.0/ . Temporary 3-minute crop only.
           # Never upload speech or transcripts. Compare lexemes and timing by digest.
           import sys, time, tempfile, shutil, wave, zipfile, urllib.request
@@ -44,7 +44,7 @@ jobs:
           from turbo112 import apply
           meeting="ES2004a"
           start,end=60,240
-          base="https://groups.inf.ed.ac.uk/ami/"
+          base="https://huggingface.co/datasets/ggfox00000/dia-AMICorpus-all/resolve/a249db53de253a3a0a864c93a51d613159dfec7c/"
           def fetch(url,dest):
               for delay in [0,5,10]:
                   time.sleep(delay)
@@ -57,7 +57,7 @@ jobs:
                       if delay==10:raise
           with tempfile.TemporaryDirectory() as tmp:
               tmp=Path(tmp)
-              fetch(base+"AMICorpusMirror/amicorpus/"+meeting+"/audio/"+meeting+".Mix-Headset.wav",tmp/'m.wav')
+              fetch(base+"amicorpus/"+meeting+"/audio/"+meeting+".Mix-Headset.wav",tmp/'m.wav')
               with wave.open(str(tmp/'m.wav'),'rb') as src:
                   assert src.getframerate()==16000 and src.getnchannels()==1 and src.getsampwidth()==2
                   src.setpos(16000*start)
@@ -66,16 +66,15 @@ jobs:
               with wave.open(str(DIR/'meeting.wav'),'wb') as dst:
                   dst.setparams((1,2,16000,0,'NONE','not compressed'))
                   dst.writeframes(data)
-              fetch(base+"AMICorpusAnnotations/ami_public_manual_1.6.2.zip",tmp/'a.zip')
               words=[]
-              with zipfile.ZipFile(tmp/'a.zip') as z:
-                  for p in z.infolist():
-                      if not ('/words/'+meeting+'.') in ('/'+p.filename) or not p.filename.endswith(".xml"):continue
-                      assert p.file_size<8000000
-                      for word in ET.fromstring(z.read(p)):
-                          if word.tag!='w' or not word.text or 'starttime' not in word.attrib:continue
-                          t=float(word.get('starttime'))
-                          if start<=t<end:words.append((t,word.text,p.filename))
+              for channel in "ABCD":
+                  dest=tmp/(channel+'.xml')
+                  fetch(base+"ami_public_manual_1.6.2/words/"+meeting+"."+channel+".words.xml",dest)
+                  assert dest.stat().st_size<8000000
+                  for word in ET.fromstring(dest.read_bytes()):
+                      if word.tag!='w' or not word.text or 'starttime' not in word.attrib:continue
+                      t=float(word.get('starttime'))
+                      if start<=t<end:words.append((t,word.text,channel))
               words.sort(key=lambda w:w[0])
               assert len(set(w[-1] for w in words))>=2 and len(words)>100
               text=' '.join(w[1] for w in words)
