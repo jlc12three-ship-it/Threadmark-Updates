@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [greedy, overlap, threads, spin]
+        profile: [memory, mkl, memoryspin]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -44,7 +44,7 @@ jobs:
           from fixtures import test_set,models
           from measure import run
           models()
-          test_set('en_us',131)
+          test_set('en_us',95)
           engine=Path('engine/transcription_overlap.py')
           worker=Path('engine/run.py')
           name=os.environ['PROFILE']
@@ -76,10 +76,11 @@ jobs:
           for variant in ['11.1',name]:
               t=s
               a=w
-              if variant=='greedy': t=s.replace('beam_size=2, batch_size=1', 'beam_size=1, batch_size=1')
-              if variant=='overlap': t=s.replace('OVERLAP = 5','OVERLAP = 3')
-              if variant=='threads': a=w.replace('THREADS = thread_budget(os.getenv("THREADMARK_MODEL_ID", "base.en"))','THREADS = 2')
-              if variant=='spin': a=w.replace('"PASSIVE"','"ACTIVE"').replace('"KMP_BLOCKTIME", "0"','"KMP_BLOCKTIME", "1"')
+              if variant.startswith("memory"):
+                  os.environ["CT2_CPU_ALLOCATOR_CACHE_MB"]="384"
+              if variant=="memoryspin":
+                  a=w.replace('"PASSIVE"','"ACTIVE"').replace('"KMP_BLOCKTIME", "0"','"KMP_BLOCKTIME", "1"')
+              if variant=="mkl": os.environ["CT2_USE_MKL"]="1"
               engine.write_text(t,encoding='utf8')
               worker.write_text(a,encoding='utf8')
               doc,score=run(variant,flags=('--detail','efficient'))
