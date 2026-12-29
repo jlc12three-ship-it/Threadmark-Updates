@@ -435,6 +435,24 @@ const modelNames = {''')
             and getattr(getattr(model, "model", None), "n_mels", 0) in (80,128))''')
     change("web/app.js", "Efficient limits repeat passes",
            "Small Multilingual uses less processing power. Efficient limits repeat passes")
+    change("engine/transcription_overlap.py", "            beam_size=1, batch_size=1, without_timestamps=True, **options)",
+           "            beam_size=3, batch_size=1, without_timestamps=False, **options)")
+    change("engine/transcription_overlap.py", r'''        if not segments or any(
+                not seg.words''',
+           r'''        def missing_speech():
+            if not inside:
+                return False
+            from audit_speech import speech_gaps
+            words = [dict(start=start+w.start, end=start+w.end)
+                     for segment in segments for w in (segment.words or ())]
+            # The neighbouring window also hears the last few seconds.
+            last = stop if round(stop*SAMPLE_RATE) >= len(audio) else stop-OVERLAP/2
+            spans = [(max(a,start),min(b,last)) for a,b in inside if a < last and b > start]
+            return (not words or bool(speech_gaps(words, spans)) or
+                    any(w["end"]-w["start"]>3.5 for w in words))
+
+        if not segments or missing_speech() or any(
+                not seg.words''')
     shutil.copyfile(Path(__file__).parent/'additions/engine/speech_language.py',app/'engine/speech_language.py')
     for file in [*app.glob("*.py"),*app.glob("engine/*.py")]:
         compile(file.read_bytes(),file.name,"exec")
