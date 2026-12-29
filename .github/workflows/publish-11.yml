@@ -1,0 +1,79 @@
+name: Publish verified Threadmark installer
+on:
+  push:
+    branches: [publish/threadmark-11.0.1]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: threadmark-publication
+  cancel-in-progress: false
+jobs:
+  test-installer:
+    runs-on: windows-2022
+    timeout-minutes: 14
+    permissions:
+      actions: read
+      contents: read
+    env:
+      EXPECTED_SETUP: 'bb8586c52c25c2760293628976f016def34c6cbeed07fc352d7d7d3e527bd8b2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Threadmark-installer
+          run-id: 52489370624
+          github-token: ${{github.token}}
+          path: dist
+      - name: Verify package digest and test visible setup, repair and uninstall
+        run: |
+          if ((Get-FileHash dist/Threadmark-11.0.1-Setup.exe).Hash.ToLower() -ne $env:EXPECTED_SETUP) {throw 'Installer mismatch'}
+          python -u infrastructure/gui_verify.py
+  publish:
+    needs: test-installer
+    if: github.repository == 'jlc12three-ship-it/Threadmark-Updates' && github.ref == 'refs/heads/publish/threadmark-11.0.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{github.token}}
+      REPO: ${{github.repository}}
+      VERIFIED_RUN: '52489370624'
+      VERIFIED_SHA: '7e4549141b9185b1f306952cf019e12d18e3a514'
+      EXPECTED_SETUP: 'bb8586c52c25c2760293628976f016def34c6cbeed07fc352d7d7d3e527bd8b2'
+      EXPECTED_DELTA: 'cefd5c6c482fe64625aa6cbc9be10e7f27df8e612251e8c77f66632b4c96990d'
+    steps:
+      - name: Retrieve the exact tested files
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/$VERIFIED_RUN" > run.json
+          jq -e --arg sha "$VERIFIED_SHA" '.head_sha==$sha and .conclusion=="success" and .head_branch=="infra/threadmark-reset" and .path==".github/workflows/infra-check.yml"' run.json
+          gh run download "$VERIFIED_RUN" -R "$REPO" -n Threadmark-installer -D dist
+          cd dist
+          echo "$EXPECTED_SETUP  Threadmark-11.0.1-Setup.exe" | sha256sum --check -
+          echo "$EXPECTED_DELTA  Threadmark-11.0.1-Update-from-10.4.zip" | sha256sum --check -
+          sha256sum --check Threadmark-11.0.1-Setup.exe.sha256
+          unzip -tq Threadmark-11.0.1-Update-from-10.4.zip
+      - name: Publish the verified installer and preserve the prior feed until approval
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          name=Threadmark-11.0.1-Update-from-10.4.zip
+          if gh api "repos/$REPO/contents/$name" > existing.json 2>/dev/null; then
+            jq -r .content existing.json | base64 -d | sha256sum | grep -F "$EXPECTED_DELTA"
+          else
+            python3 -c "import base64,json,sys;print(json.dumps({'message':'Stage tested Threadmark 11 delta for signing','branch':'main','content':base64.b64encode(open(sys.argv[1],'rb').read()).decode()}))" "$name" | gh api --method PUT "repos/$REPO/contents/$name" --input - --jq .content.sha
+          fi
+          tag=v11.0.1
+          if ! gh release view "$tag" -R "$REPO" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$REPO" --target "$VERIFIED_SHA" --draft --title "Threadmark 11.0.1 for Windows x64" --notes "Single per-user Windows installer with the offline speech runtime and local analysis models. Close Threadmark before installing. The desktop shortcut uses the Oddworks launcher for verified updates and recovery. Projects and preferences stay in the existing library. Windows application signing is not configured." Threadmark-11.0.1-Setup.exe Threadmark-11.0.1-Setup.exe.sha256
+          fi
+          gh release download "$tag" -R "$REPO" -p 'Threadmark-11.0.1-Setup.exe' -D checked
+          echo "$EXPECTED_SETUP  checked/Threadmark-11.0.1-Setup.exe" | sha256sum --check -
+          gh release edit "$tag" -R "$REPO" --draft=false --latest
+          curl -fLsS --retry 4 --retry-all-errors "https://github.com/$REPO/releases/download/$tag/Threadmark-11.0.1-Setup.exe" -o public.exe
+          echo "$EXPECTED_SETUP  public.exe" | sha256sum --check -
