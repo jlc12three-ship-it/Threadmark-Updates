@@ -1,0 +1,33 @@
+name: Threadmark release worker recovery
+on:
+  push:
+    branches: [verify/threadmark-11.1-resume]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  recover:
+    runs-on: windows-2022
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Threadmark-11.1-tested
+          run-id: 52525145022
+          github-token: ${{github.token}}
+          path: dist
+      - name: Check the exact staged Windows installer and verify extraction
+        shell: python
+        run: |
+          import hashlib,zipfile
+          path='dist/Threadmark-11.1-Setup.exe'
+          with open(path,'rb') as inp:
+              assert hashlib.file_digest(inp,'sha256').hexdigest()=='f65b126636cea1ca530957fe4ddc1235671856c389bb57434a4500193e08ea68'
+          with zipfile.ZipFile(path) as z:
+              z.extractall('baseline')
+      - name: Simulate a stopped Italian recording and repair one damaged checkpoint
+        working-directory: baseline/App
+        run: python -X utf8 -u ../../speech/verify_resume.py
