@@ -183,13 +183,14 @@ public static class SetupCore
     }
     public static bool Intact(string root){
         try{
+            root=Location(root);
             var items=Existing(root);
             foreach(var e in items.Values){
-                string p=Path.Combine(root,e.path);
-                if(!File.Exists(p)||new FileInfo(p).Length!=e.size||Fingerprint(p)!=e.sha256)return false;
+                string p=Path.Combine(root,e.path.Replace('/','\\'));
+                if(!File.Exists(p)||new FileInfo(p).Length!=e.size||Fingerprint(p)!=e.sha256){Trace.WriteLine("Integrity mismatch "+e.path);Console.Error.WriteLine("Integrity mismatch "+e.path);return false;}
             }
             return true;
-        }catch{return false;}
+        }catch(Exception ex){Console.Error.WriteLine(ex.Message);return false;}
     }
     static bool Empty(string folder) { using(var it=Directory.EnumerateFileSystemEntries(folder).GetEnumerator()) return !it.MoveNext(); }
     static void PurgeOwned(string root,Dictionary<string,Entry> entries)
@@ -284,6 +285,32 @@ public static class SetupCore
         Directory.CreateDirectory(dir);
         return new FileStream(Path.Combine(dir,"install.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
     }
+    // The Python supervisor holds session open throughout startup, recording,
+    // updates and shutdown. Keep a competing launch out until replacement ends.
+    static IDisposable HoldSession()
+    {
+        string home=Environment.GetEnvironmentVariable("THREADMARK_HOME");
+        if(String.IsNullOrEmpty(home))home=Environment.GetEnvironmentVariable("TURNNOTE_HOME");
+        if(String.IsNullOrEmpty(home))home=Path.Combine(Local,"Threadmark-7.3-Preview");
+        string file=Path.Combine(Path.GetFullPath(home),"session");
+        try
+        {
+            // A first installation may not yet have a workspace. Never create,
+            // truncate or write a session file on behalf of the installer.
+            return new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.None);
+        }
+        catch(FileNotFoundException){return null;}
+        catch(DirectoryNotFoundException){return null;}
+        catch(IOException){throw new InvalidDataException("Close Threadmark and wait for it to finish before continuing.");}
+    }
+    static void ConfirmRegistered(string root)
+    {
+        string target=Path.Combine(root,Exe);
+        Require(Eq.Equals(root,Read("InstallLocation")) &&
+                Eq.Equals(Read("UninstallString"),"\""+target+"\" --uninstall") &&
+                Read("Publisher")=="Oddworks" && Read("DisplayName")=="Threadmark",
+                "This folder is not the registered Threadmark installation. No files were changed.");
+    }
     public static void Install(string setupExe,string destination,Action<string,int> progress)
     {
         if(progress==null)progress=delegate{};
@@ -294,7 +321,18 @@ public static class SetupCore
                     "Repair the installed copy first, or uninstall it before changing folders.");
             bool exists=Directory.Exists(root);
             Dictionary<string,Entry> old=null;
-            if(exists && !Empty(root))old=Existing(root);
+            if(exists && !Empty(root))
+            {
+                ConfirmRegistered(root);
+                // An untrusted inventory cannot authorise even a single deletion.
+                // Keep the whole tree beside its replacement if the receipt is lost.
+                try { old=Existing(root); }
+                catch(InvalidDataException) { old=null; }
+                catch(IOException) { old=null; }
+                catch(UnauthorizedAccessException) { old=null; }
+                catch(ArgumentException) { old=null; }
+                catch(InvalidOperationException) { old=null; }
+            }
             string parent=Path.GetDirectoryName(root);
             Directory.CreateDirectory(parent);
             string stage=Path.Combine(parent,".tm-"+Guid.NewGuid().ToString("N").Substring(0,12)), backup=stage+"-previous";
@@ -305,14 +343,17 @@ public static class SetupCore
             {
                 Unpack(setupExe,stage,progress);
                 progress("Creating shortcuts",95);
-                if(exists)
+                using(exists?HoldSession():null)
                 {
-                    Directory.Move(root,backup);
-                    moved=true;
+                    if(exists)
+                    {
+                        Directory.Move(root,backup);
+                        moved=true;
+                    }
+                    Directory.Move(stage,root);
+                    activated=true;
+                    Register(root);
                 }
-                Directory.Move(stage,root);
-                activated=true;
-                Register(root);
             }
             catch
             {
@@ -331,7 +372,8 @@ public static class SetupCore
             }
             if(moved)
             {
-                try{if(old==null)Directory.Delete(backup);else PurgeOwned(backup,old);}catch{}
+                // Only an initially empty directory can be removed without a receipt.
+                try{if(old!=null)PurgeOwned(backup,old);else if(Empty(backup))Directory.Delete(backup);}catch{}
             }
             progress(Directory.Exists(backup)?"Previous files kept in "+backup:"Installation verified",100);
         }
@@ -339,6 +381,7 @@ public static class SetupCore
     public static void StartRemoval(string destination)
     {
         string root=Location(destination);
+        ConfirmRegistered(root);
         Existing(root);
         string temp=Path.Combine(Path.GetTempPath(),"Oddworks-Threadmark-"+Guid.NewGuid().ToString("N")+".exe");
         string self=System.Reflection.Assembly.GetExecutingAssembly().Location;
@@ -351,9 +394,33 @@ public static class SetupCore
         using(Lock())
         {
             string root=Location(destination);
+            ConfirmRegistered(root);
             var owned=Existing(root);
             string target=Path.Combine(root,Exe);
-            PurgeOwned(root,owned);
+            using(HoldSession())
+            {
+                // Rename before deleting so an active launcher or locked installation
+                // cannot leave the original path missing some of its executable files.
+                string staged=Path.Combine(Path.GetDirectoryName(root),".tm-remove-"+Guid.NewGuid().ToString("N"));
+                Directory.Move(root,staged);
+                try
+                {
+                    // Reject linked paths and in-use files before removing anything.
+                    foreach(var item in owned.Values)
+                    {
+                        string file=Path.Combine(staged,item.path.Replace('/','\\'));
+                        if(!File.Exists(file))continue;
+                        NoLinks(file);
+                        using(var handle=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None)){}
+                    }
+                    PurgeOwned(staged,owned);
+                }
+                finally
+                {
+                    // Unrelated files remain exactly where the user left them.
+                    if(Directory.Exists(staged))Directory.Move(staged,root);
+                }
+            }
             foreach(string p in Links())
             {
                 Shortcut(p,target,2);

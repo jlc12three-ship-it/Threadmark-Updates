@@ -48,8 +48,8 @@ def main():
     test=ROOT/'Test.exe'
     compile_cs(test,'Shell.cs','SetupCore.cs','Test.cs',console=True)
     with tempfile.TemporaryDirectory(prefix="TM checks ") as tmp:
-        folder=Path(tmp)/'Custom App Folder'
-        data=Path(tmp)/'Workspace'
+        folder=Path(tmp).resolve()/'Custom App Folder'
+        data=Path(tmp).resolve()/'Workspace'
         data.mkdir()
         (data/'projects').mkdir()
         marker=data/'projects'/'keep.txt'
@@ -95,4 +95,6 @@ def main():
             lines=log.read_text('utf8')
             assert "127.0.0.1" not in lines
             print("Log",log.name,lines[-600:],flush=True)
+    from delta import create
+    create(table)
 if __name__=='__main__':main()

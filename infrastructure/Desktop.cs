@@ -28,7 +28,7 @@ public static class Desktop {
     static readonly string Self=Application.ExecutablePath;
     static string root,installed="",target=Ver;
     static Shell shell;
-    static bool busy=false,started=false;
+    static bool busy=false,started=false,repair=false;
     static System.Windows.Forms.Timer timer;
     static void Log(string line){
         try{
@@ -111,18 +111,23 @@ public static class Desktop {
     static void StartJob(string action){
         if(busy)return;
         StopCountdown();
-        if(Setup&&started){Process.Start(Path.Combine(root,"Threadmark.exe"));shell.Close();return;}
+        if(Setup&&started){try{Process.Start(Path.Combine(root,"Threadmark.exe"));shell.Close();}catch(Exception){Update("Launch failed","Use the Threadmark shortcut or run Repair.",0);}return;}
         if(Setup)root=shell.Destination;
+        if(Setup && !repair && !File.Exists(Path.Combine(root,"Threadmark.exe")) && Directory.Exists(root)){
+            try{if(Directory.GetFileSystemEntries(root).Length>0){root=Path.Combine(root,"Threadmark");shell.Destination=root;}}
+            catch(IOException){}
+        }
         Enabled(false);
         Update(Setup?"Preparing installation":"Verifying installation","Your projects and preferences stay in their existing library.",-1);
         var worker=new Thread((ThreadStart)delegate{
             try{
                 if(Setup){
-                    SetupCore.Install(Self,root,delegate(string status,int pct){Update(pct==100?"Checking offline recovery":status,"Installing the local speech engine and application.",pct);});
+                    string saved="";
+                    SetupCore.Install(Self,root,delegate(string status,int pct){if(pct==100&&status.StartsWith("Previous files kept"))saved=status;Update(pct==100?"Checking offline recovery":status,"Installing the local speech engine and application.",pct);});
                     SaveRepair();
                     shell.BeginInvoke((MethodInvoker)delegate{
                         started=true;installed=Ver;Enabled(true);shell.Browse.Enabled=false;
-                        Update("Installed","Your desktop and Start menu shortcuts are ready.",100);
+                        Update("Installed",saved!=""?saved:"Your desktop and Start menu shortcuts are ready.",100);
                         shell.Primary.Text=shell.Primary.AccessibleName="Launch Threadmark";
                     });
                 }else{
@@ -146,7 +151,7 @@ public static class Desktop {
                 }
             }catch(Exception ex){
                 Log("Operation stopped "+ex.GetType().Name+" "+ex.HResult);
-                string msg=ex is InvalidDataException?ex.Message:Setup?"Check free space and folder access, then close Threadmark and retry.":"Close any other copy, then use Repair or Restore. Open Logs for details.";
+                string msg=ex is InvalidDataException?ex.Message:action=="repair"&&ex is IOException?"Open the original Threadmark Setup.exe to repair this installation.":Setup?"Check free space and folder access, then close Threadmark and retry.":"Close any other copy, then use Repair or Restore. Open Logs for details.";
                 shell.BeginInvoke((MethodInvoker)delegate{shell.Show();shell.Activate();Enabled(true);Update("Could not finish",msg,0);});
             }
         });
@@ -172,6 +177,7 @@ public static class Desktop {
                 root=args[1];
             }
             installed=Setup?(File.Exists(Path.Combine(root,"Threadmark.exe"))?Ver:""):Ver;
+            repair=Setup&&args.Length==1&&args[0]=="--repair";
             shell=new Shell(Setup);shell.Icon=Icon.ExtractAssociatedIcon(Self);
             shell.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
             shell.Primary.Click+=delegate{StartJob(Setup?"setup":"open");};
@@ -183,6 +189,11 @@ public static class Desktop {
                 if(d.ShowDialog()==DialogResult.OK){root=d.SelectedPath;shell.Destination=root;}
             }};
             Update(Setup?"Ready to install":"Ready to start",Setup?"Includes the local speech engine, speaker models and media tools.":"Checking automatically in a moment. Use Repair to verify local files.",0);
+            if(repair){
+                shell.Primary.Text=shell.Primary.AccessibleName="Repair installation";
+                shell.Browse.Enabled=false;
+                Update("Ready to repair","Restore the installed files from the verified local copy. Your library stays in place.",0);
+            }
             if(!Setup){
                 timer=new System.Windows.Forms.Timer{Interval=2400};
                 timer.Tick+=delegate{StartJob("auto");};timer.Start();

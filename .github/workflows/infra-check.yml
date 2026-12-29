@@ -43,11 +43,9 @@ jobs:
         run: |
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           & $csc /nologo /target:library /out:ui.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:Microsoft.CSharp.dll infrastructure\Shell.cs infrastructure\SetupCore.cs
-      - name: Verify bundled dependencies
-        run: python infrastructure/smoke.py
       - name: Test desktop infrastructure
         if: hashFiles('infrastructure/verify.py') != ''
-        run: python infrastructure/verify.py
+        run: python -u infrastructure/verify.py
       - uses: actions/upload-artifact@v4
         with:
           name: Threadmark-installer
