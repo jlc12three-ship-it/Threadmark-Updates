@@ -28,6 +28,13 @@ jobs:
       - name: Prepare licensed evaluation speech and verified Turbo weights
         working-directory: baseline/App
         run: python -X utf8 -u ../../speech/fixtures.py
-      - name: Time the complete released worker on a fresh recording
+      - name: Validate the Windows speech changes against the released tree
         working-directory: baseline/App
-        run: python -X utf8 -u ../../speech/measure.py
+        run: |
+          python -X utf8 -u ../../speech/improve.py
+          if ($LASTEXITCODE) { throw "Overlay failed" }
+          node --check web/app.js
+          node --check web/studio.js
+      - name: Measure English, Italian and Slovak with local Turbo
+        working-directory: baseline/App
+        run: python -X utf8 -u ../../speech/compare.py
