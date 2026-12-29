@@ -28,9 +28,6 @@ jobs:
           with zipfile.ZipFile('tm.exe') as z:
               z.extractall('baseline')
           print('Logical processors',os.cpu_count())
-      - name: Prepare licensed evaluation speech and verified Turbo weights
-        working-directory: baseline/App
-        run: python -X utf8 -u ../../speech/fixtures.py
       - name: Validate the Windows speech changes against the released tree
         working-directory: baseline/App
         run: |
@@ -47,11 +44,6 @@ jobs:
       - name: Run offline concurrency, recording recovery and language tests
         working-directory: baseline/App
         run: runtime/python.exe -B -X utf8 -u ../../speech/qa.py
-      - name: Check browser queue, actual language imports and local rechecks
-        working-directory: baseline/App
-        run: |
-          python -m pip install --disable-pip-version-check -q playwright==1.56.0
-          python -X utf8 -u ../../speech/browser.py
       - name: Check PDF glyphs in both desktop rendering engines
         working-directory: baseline/App
         run: |

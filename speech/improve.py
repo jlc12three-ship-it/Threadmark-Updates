@@ -537,6 +537,56 @@ def _widths(bold):''')
     special = re.compile("[" + _SK + "]")
     if special.search(unicodedata.normalize("NFC", title)) or any(
             special.search(unicodedata.normalize("NFC",line)) for _,line in lines):''')
+    change("workspace.py", "                mode = \"cuda\" if os.getenv(\"THREADMARK_ACCELERATOR\", \"\").lower() == \"cuda\" else \"balanced\"",
+           r'''                # A saved CPU or quiet mode always wins. Probe NVIDIA only
+                # in the isolated speech worker and keep the CPU retry.
+                mode = "cuda" if os.getenv("THREADMARK_ACCELERATOR", "cuda").lower() == "cuda" else "balanced"''')
+    change("web/app.js", "[\"cuda\", \"NVIDIA CUDA · Try graphics, fall back to CPU\"],",
+           "[\"cuda\", \"Automatic · NVIDIA CUDA when available, otherwise CPU\"],")
+    change("web/app.js", "Applies to new jobs and audio rechecks. CUDA is experimental and needs compatible NVIDIA software. Check the processor used in Overview.",
+           "Automatic uses a compatible NVIDIA runtime when available. If it cannot start, transcription runs on the CPU. Overview shows the processor used.")
+    change("engine/inference.py", "        elif cores == 4 and mode == \"balanced\":",
+           "        elif cores == 4 and mode != \"quiet\":")
+    change("engine/recheck.py", "    configure(request.get(\"language\",\"en\"), request[\"model\"])",
+           r'''    configure(request.get("language","en"), request["model"])
+    # An explicit second listen uses the full search, even for a fast job.
+    os.environ["THREADMARK_DETAIL"] = "thorough"''')
+    change("web/app.js", r'''        hint.textContent = (download ? "Turbo downloads 1.62 GB on first use. " : "") +
+          (language.value === "sk" ? "Choose Turbo or Full for Slovak. " : "") +
+          "Transcribes in " + speechLanguages[language.value].split(" · ")[0] +
+          ". Automatic overlap suggestions are off. Analysis tools are designed for English.";''',
+           r'''        hint.textContent = (download ? "Turbo downloads 1.62 GB on first use. " : "") +
+          (language.value === "sk" ? "Slovak works with Turbo and Full. " : "Italian stays in the original language. ") +
+          "Automatic overlap suggestions are off. Analysis tools are designed for English.";''')
+    change("pdf_export.py", "def _widths(bold):",
+           r'''def _unicode_map():
+    """Keep PDF selection and copy independent of a viewer's glyph-name table."""
+    lines = ["/CIDInit /ProcSet findresource begin", "12 dict begin", "begincmap",
+             "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+             "/CMapName /ThreadmarkLatin def", "/CMapType 2 def",
+             "1 begincodespacerange", "<00> <FF>", "endcodespacerange"]
+    pairs = [(14+i, letter) for i,letter in enumerate(_SK)]
+    for code in range(32,256):
+        letter = bytes([code]).decode("cp1252",errors="ignore")
+        if letter:
+            pairs.append((code,letter))
+    for offset in range(0,len(pairs),96):
+        group = pairs[offset:offset+96]
+        lines.append(f"{len(group)} beginbfchar")
+        lines.extend(f"<{code:02X}> <{ord(letter):04X}>" for code,letter in group)
+        lines.append("endbfchar")
+    lines.extend(["endcmap", "CMapName currentdict /CMap defineresource pop", "end", "end"])
+    data = zlib.compress(("\n".join(lines)+"\n").encode("ascii"))
+    return (f"<< /Length {len(data)} /Filter /FlateDecode >>\nstream\n".encode("ascii")
+            + data + b"\nendstream")
+
+
+def _widths(bold):''')
+    change("pdf_export.py", r'''        for i in (2,3):
+            objects[i] = objects[i].replace(b"/WinAnsiEncoding",_SK_ENCODING)''',
+           r'''        objects.append(_unicode_map())
+        for i in (2,3):
+            objects[i] = objects[i].replace(b"/WinAnsiEncoding",_SK_ENCODING+b" /ToUnicode 5 0 R")''')
     shutil.copyfile(Path(__file__).parent/'additions/engine/speech_language.py',app/'engine/speech_language.py')
     for file in [*app.glob("*.py"),*app.glob("engine/*.py")]:
         compile(file.read_bytes(),file.name,"exec")

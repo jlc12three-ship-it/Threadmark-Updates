@@ -28,6 +28,20 @@ def checks(home):
         reject(lambda:w.settings("turbo",1,bad))
     reject(lambda:w.settings('turbo',1,'it','other'))
     print("PASS explicit language and model validation")
+    import recording
+    from unittest.mock import Mock
+    with patch.dict(os.environ, THREADMARK_ACCELERATOR="cuda"):
+        for failure in (False,True):
+            m=Mock()
+            if failure:m.side_effect=[RuntimeError("unavailable"),object()]
+            with patch('ctranslate2.get_cuda_device_count',return_value=1),patch('ctranslate2.get_supported_compute_types',return_value={'float16'}):
+                obj,backend=recording.whisper(m,APP/'models/turbo',4)
+            assert backend==("CPU INT8" if failure else "CUDA FP16")
+    with patch.object(inference,"_logical_cpus",return_value=24):
+        for mode,target in [('quiet',1),('balanced',8),('wide',10)]:
+            with patch.dict(os.environ, THREADMARK_CPU_MODE=mode):
+                assert inference.thread_budget("turbo")==target
+    print("PASS simulated GPU routing, CPU fallback, CPU thread limits")
     temp=home/'memo'
     calls=[]
     @checkpoints.cached_read
@@ -84,6 +98,9 @@ def checks(home):
     try:
         lib.queue_state(dict(paused=True))
         assert lib.preferences()['language']=='en'
+        assert lib.preferences()['processing']=='cuda'
+        lib.preferences(dict(model='base.en',language='en',speakers=1,processing='quiet'))
+        assert lib.preferences()['processing']=='quiet'
         for lang in ['it','sk']:
             options=dict(language=lang,detail='efficient',speakers=1,model='turbo',processing='balanced')
             lib.preferences(options)
@@ -98,7 +115,6 @@ def checks(home):
             flags=w.audio_flags({**retried,'_reviewMode':'assist'})
             assert '--assist' not in flags and flags[flags.index('--language')+1]==lang
             assert lib.get(key)['language']==lang
-            test=lib.get(lib.all()[-1]['id'])
         demo=next(lib.get(item['id']) for item in lib.all() if item['kind']=='demo')
         for lang,txt in [('it','È già l’ora del caffè.'),('sk','Ďakujem, kôň a žltý dážď.')]:
             sample=json.loads(json.dumps(demo))
