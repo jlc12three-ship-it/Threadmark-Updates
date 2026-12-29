@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [memory, mkl, memoryspin]
+        profile: [2, 4]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -44,7 +44,7 @@ jobs:
           from fixtures import test_set,models
           from measure import run
           models()
-          test_set('en_us',95)
+          test_set('en_us',96)
           engine=Path('engine/transcription_overlap.py')
           worker=Path('engine/run.py')
           name=os.environ['PROFILE']
@@ -76,11 +76,13 @@ jobs:
           for variant in ['11.1',name]:
               t=s
               a=w
-              if variant.startswith("memory"):
-                  os.environ["CT2_CPU_ALLOCATOR_CACHE_MB"]="384"
-              if variant=="memoryspin":
-                  a=w.replace('"PASSIVE"','"ACTIVE"').replace('"KMP_BLOCKTIME", "0"','"KMP_BLOCKTIME", "1"')
-              if variant=="mkl": os.environ["CT2_USE_MKL"]="1"
+              if variant!='11.1':
+                  helper="def staged_windows(audio, model, plan, hotwords):\n    from itertools import islice\n    from dataclasses import replace\n    from faster_whisper import BatchedInferencePipeline\n    group_size = int(os.environ[\"PROFILE\"])\n    while batch := list(islice(plan, group_size)):\n        clips = [(a,b,v) for a,b,v in batch if v or v is None]\n        cache = {}\n        if len(clips)>1:\n            samples = [_level_quiet_turns(audio[round(a*SAMPLE_RATE):round(b*SAMPLE_RATE)],a,v) for a,b,v in clips]\n            assert all(len(x)==WINDOW*SAMPLE_RATE for x in samples[:-1])\n            spans = [dict(start=i*WINDOW,end=i*WINDOW+len(x)/SAMPLE_RATE) for i,x in enumerate(samples)]\n            pipeline=BatchedInferencePipeline(model)\n            parts,_=pipeline.transcribe(np.concatenate(samples), language=current(), task=\"transcribe\",\n                    word_timestamps=True, condition_on_previous_text=False, temperature=0.0, hotwords=hotwords or None,\n                    clip_timestamps=spans, vad_filter=False, beam_size=2,batch_size=len(samples),without_timestamps=True)\n            for part in parts:\n                i=part.seek//(WINDOW*model.frames_per_second)\n                delta=i*WINDOW\n                assert part.seek==delta*model.frames_per_second\n                words=[replace(w,start=round(w.start-delta,3),end=round(w.end-delta,3)) for w in (part.words or [])]\n                cache.setdefault(clips[i][0],[]).append(replace(part,words=words))\n        for a,b,v in batch:\n            model._qa_cache=cache.pop(a,None)\n            yield a,b,v\n"
+                  t=s.replace('def decode_windows(',helper+'\ndef decode_windows(').replace(' in window_plan(start, end, speech):',' in staged_windows(audio, model, window_plan(start, end, speech),hotwords):')
+                  st=t.index('        segments, _ = pipeline.transcribe(')
+                  end=t.index('        # Do not pass through',st)
+                  import textwrap
+                  t=t[:st]+"        segments = model._qa_cache\n        if segments is None:\n"+textwrap.indent(t[st:end],"    ")+t[end:]
               engine.write_text(t,encoding='utf8')
               worker.write_text(a,encoding='utf8')
               doc,score=run(variant,flags=('--detail','efficient'))
