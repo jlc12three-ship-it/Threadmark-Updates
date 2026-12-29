@@ -111,7 +111,7 @@ public static class SetupCore
     {
         using(var h=SHA256.Create())
         {
-            var b=new byte[262144];
+            var b=new byte[65536];
             while(count>0)
             {
                 int n=input.Read(b,0,(int)Math.Min(count,b.Length));
@@ -180,6 +180,16 @@ public static class SetupCore
         NoLinks(receipt);
         Require(File.Exists(receipt) && Fingerprint(receipt)==Read("InventoryHash"),"Installation records are missing or damaged. Files have been preserved.");
         return Parse(File.ReadAllBytes(receipt));
+    }
+    public static bool Intact(string root){
+        try{
+            var items=Existing(root);
+            foreach(var e in items.Values){
+                string p=Path.Combine(root,e.path);
+                if(!File.Exists(p)||new FileInfo(p).Length!=e.size||Fingerprint(p)!=e.sha256)return false;
+            }
+            return true;
+        }catch{return false;}
     }
     static bool Empty(string folder) { using(var it=Directory.EnumerateFileSystemEntries(folder).GetEnumerator()) return !it.MoveNext(); }
     static void PurgeOwned(string root,Dictionary<string,Entry> entries)

@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: threadmark-infra-check
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   verify:
     needs: weights
@@ -26,7 +26,7 @@ jobs:
         with:
           name: desktop-models
           path: recovered
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: runtime
         with:
           path: recovered/runtime
@@ -34,6 +34,11 @@ jobs:
       - name: Check embedded environment
         if: steps.runtime.outputs.cache-hit != 'true'
         run: python infrastructure/runtime.py
+      - uses: actions/cache/save@v4
+        if: steps.runtime.outputs.cache-hit != 'true'
+        with:
+          path: recovered/runtime
+          key: windows-embed-${{ hashFiles('infrastructure/runtime.py') }}
       - name: Check C# desktop entry points
         run: |
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -43,6 +48,13 @@ jobs:
       - name: Test desktop infrastructure
         if: hashFiles('infrastructure/verify.py') != ''
         run: python infrastructure/verify.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Threadmark-installer
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
   weights:
     runs-on: ubuntu-latest
     timeout-minutes: 20

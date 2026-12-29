@@ -145,7 +145,6 @@ def restore(tmp):
         name = 'FFmpeg-' + licence + '.txt'
         fallback = None
         for url in [f'https://raw.githubusercontent.com/FFmpeg/FFmpeg/n9.0.2/COPYING.{filename}',
-                    f'https://www.gnu.org/licenses/{identifier}.txt',
                     f'https://raw.githubusercontent.com/FFmpeg/FFmpeg/n8.0/COPYING.{filename}']:
             try:
                 data = fetch(url)
@@ -170,6 +169,12 @@ def restore(tmp):
     missing = sorted(set(expected) - done)
     require(not missing, f'{len(missing)} missing files: {missing[:25]}')
     print(f'{len(done)} runtime paths verified, regenerated metadata and text differences: {differences}', flush=True)
+    # The Windows sklearn distributor explicitly loads its own .libs directory.
+    # Use the verified MSVC release matching this app for both requested DLLs.
+    dlls=stage/'site/sklearn/.libs'
+    dlls.mkdir(parents=True,exist_ok=True)
+    for filename in ('vcomp140.dll','msvcp140.dll'):
+        (dlls/filename).write_bytes((stage/filename).read_bytes())
     stage.rename(RUNTIME)
 
 
