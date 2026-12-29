@@ -22,7 +22,7 @@ def session(home):
                     with (home/'session').open('rb') as f:
                         f.seek(1)
                         url=f.read(512).decode('ascii').strip()
-                    if url.startswith('http://127.0.0.1:') and api(url,'updates')['version']=='11.1':break
+                    if url.startswith('http://127.0.0.1:') and api(url,'updates')['version']=='11.2':break
                 except (OSError,ValueError):pass
                 time.sleep(.25)
             else: raise RuntimeError('No session')
