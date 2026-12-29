@@ -28,7 +28,7 @@ public static class Desktop {
     static readonly string Self=Application.ExecutablePath;
     static string root,installed="",target=Ver;
     static Shell shell;
-    static bool busy=false,started=false,ready=false;
+    static bool busy=false,started=false;
     static System.Windows.Forms.Timer timer;
     static void Log(string line){
         try{
@@ -105,7 +105,7 @@ public static class Desktop {
             if(f[1].Length>0)installed=f[1];if(f[2].Length>0)target=f[2];
             Log(f[3]+" "+installed+" "+target);
             Update(f[3],f[4],n);
-            if(f[3]=="Ready"){ready=true;shell.Hide();}
+            if(f[3]=="Ready"){shell.Hide();}
         });}catch(InvalidOperationException){}
     }
     static void StartJob(string action){
@@ -113,7 +113,7 @@ public static class Desktop {
         StopCountdown();
         if(Setup&&started){Process.Start(Path.Combine(root,"Threadmark.exe"));shell.Close();return;}
         if(Setup)root=shell.Destination;
-        Enabled(false);ready=false;
+        Enabled(false);
         Update(Setup?"Preparing installation":"Verifying installation","Your projects and preferences stay in their existing library.",-1);
         var worker=new Thread((ThreadStart)delegate{
             try{

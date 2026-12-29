@@ -25,7 +25,13 @@ def pack():
     compile_cs(APP/"Threadmark.exe",*files)
     compile_cs(EXE,*files,setup=True)
     table=inventory()
-    assert all(not p.lower().endswith(('.pem','.key','.pfx','.sqlite3','.bundle')) for p in table)
+    assert all(p=='runtime/site/certifi/cacert.pem' or not p.lower().endswith(('.pem','.key','.pfx','.sqlite3','.bundle')) for p in table)
+    assert b'PRIVATE KEY' not in (APP/'runtime/site/certifi/cacert.pem').read_bytes()
+    for path in table:
+        if path.endswith(('.py','.js','.txt','.json','.cs','.ini')):
+            data=(APP/path).read_bytes()
+            if any(t in data for t in (b"-----BEGIN PRIVATE KEY-----",b"-----BEGIN OPENSSH PRIVATE KEY-----",b"-----BEGIN RSA PRIVATE KEY-----")):
+                raise ValueError('Disallowed signing material')
     paths={'Threadmark.exe':APP/'Threadmark.exe',**{'App/'+k:APP/k for k in table}}
     index={'files':[dict(path=k,size=table[k.removeprefix('App/')][0],sha256=table[k.removeprefix('App/')][1]) for k in paths]}
     payload=ROOT/'staged.zip'

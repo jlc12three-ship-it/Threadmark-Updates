@@ -42,6 +42,9 @@ def live(folder,env,expected,outer=False):
 def main():
     assert os.getenv("RUNNER_ENVIRONMENT")=="github-hosted" or os.environ.get('GITHUB_ACTIONS')=='true'
     table=pack()
+    text=(HERE/'Desktop.cs').read_text(encoding='utf8').replace('11.0.0.0','11.0.1.0')
+    (ROOT/'Next.cs').write_text(text,encoding='utf8')
+    compile_cs(ROOT/"Next.exe","Shell.cs","SetupCore.cs",ROOT/"Next.cs")
     test=ROOT/'Test.exe'
     compile_cs(test,'Shell.cs','SetupCore.cs','Test.cs',console=True)
     with tempfile.TemporaryDirectory(prefix="TM checks ") as tmp:
