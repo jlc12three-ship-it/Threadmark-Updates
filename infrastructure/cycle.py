@@ -9,7 +9,7 @@ from release import VERSION
 root=Path.cwd()
 ci=Path(sys.argv[1])
 data=Path(os.environ["THREADMARK_HOME"])
-nxt="11.0.1"
+nxt="11.0.2"
 openssl=shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
 def exercise(t):
     key=t/"test.pem"
@@ -19,7 +19,7 @@ def exercise(t):
     gate.KEY=pub
     pkg=t/"change.zip"
     files=[]
-    changed={"release.py":(root/"release.py").read_bytes().replace(b'11.0.0',b'11.0.1'),
+    changed={"release.py":(root/"release.py").read_bytes().replace(b'11.0.1',b'11.0.2'),
              "Threadmark.exe":(ci/"Next.exe").read_bytes()}
     with zipfile.ZipFile(pkg,"w",zipfile.ZIP_DEFLATED) as z:
         for path in sorted(root.rglob("*")):

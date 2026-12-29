@@ -12,7 +12,7 @@ class Test {
         if(args[0]=="view"){
             Application.EnableVisualStyles();
             foreach(bool setup in new[]{true,false})using(Shell form=new Shell(setup)){
-                form.Show();form.ShowStage("11.0.0","11.0.1","Checking for updates","Checking the signed release channel.",root,58);
+                form.Show();form.ShowStage("11.0.1","11.0.2","Checking for updates","Checking the signed release channel.",root,58);
                 Application.DoEvents();
                 using(Bitmap b=new Bitmap(form.Width,form.Height)){
                     form.DrawToBitmap(b,form.ClientRectangle);

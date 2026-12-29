@@ -10,7 +10,7 @@ def apply(app):
         path.write_text(text.replace(old,new),encoding="utf8",newline="\n")
     for f in ('gate.py','publisher.json'):
         shutil.copyfile(ROOT/('infrastructure' if f.endswith('.py') else '')/f,app/f)
-    change("release.py",'VERSION = "10.4"','VERSION = "11.0.0"')
+    change("release.py",'VERSION = "10.4"','VERSION = "11.0.1"')
     change("desktop_check.py","10.3 desktop check","11 desktop check")
     change("server.py","        name=updates.prepare()",'''        from gate import before
         name=before(updates)''')
@@ -65,8 +65,8 @@ def apply(app):
     for p in (app/"launcher").glob("*"):
         if p.suffix.lower() in (".go",".syso",".mod") or p.name=="BUILD.txt": p.unlink()
     (app/"START-HERE.txt").write_text("Threadmark 11 for Windows\n\nUse the Threadmark desktop or Start menu shortcut. Check the launcher for updates, repair, logs and previous version recovery. Your library remains in its original location. Optional models download when selected.\\n".replace("\\n","\n"),encoding="utf8")
-    change("web/app.js","id=appVersion>10.4</span> · Private preview","id=appVersion>11.0.0</span> · Windows")
-    change("web/index.html",">10.4</small>",">11.0.0</small>")
+    change("web/app.js","id=appVersion>10.4</span> · Private preview","id=appVersion>11.0.1</span> · Windows")
+    change("web/index.html",">10.4</small>",">11.0.1</small>")
     change("web/updates.js","Automatically check for updates","Automatically check and install on launch")
     change("web/updates.js","Threadmark checks at launch and in the background. Online downloads need your approval. ","The new Threadmark launcher applies verified updates before opening your library. ")
     change("web/updates.js","Putting a trusted update ZIP in this folder also authorises it for the next launch.","Updates found while you work can wait until your next launch.")

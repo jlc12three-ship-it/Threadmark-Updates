@@ -15,7 +15,7 @@ public static class SetupCore
 {
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Oddworks.Threadmark";
     const string Exe = "Threadmark.exe", Receipt = "inventory.json";
-    const string DisplayVersion = "11.0.0";
+    const string DisplayVersion = "11.0.1";
     static readonly StringComparer Eq = StringComparer.OrdinalIgnoreCase;
     static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     static SetupCore()

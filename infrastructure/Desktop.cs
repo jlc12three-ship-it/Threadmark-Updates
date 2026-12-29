@@ -9,8 +9,8 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: System.Reflection.AssemblyVersion("11.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("11.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("11.0.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("11.0.1.0")]
 [assembly: System.Reflection.AssemblyTitle("Threadmark")]
 [assembly: System.Reflection.AssemblyCompany("Oddworks")]
 public static class Desktop {

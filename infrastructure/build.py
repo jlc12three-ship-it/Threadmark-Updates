@@ -6,7 +6,7 @@ from overlay import apply
 HERE=ROOT/"infrastructure"
 APP=ROOT/"recovered"
 OUT=ROOT/"out"
-EXE=OUT/"Threadmark-11.0.0-Setup.exe"
+EXE=OUT/"Threadmark-11.0.1-Setup.exe"
 CSC=Path(os.environ['WINDIR'])/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 refs=['System.IO.Compression','System.Core','System','Microsoft.CSharp','System.Drawing','System.Windows.Forms','System.Web.Extensions']
 def compile_cs(path,*sources,setup=False,console=False):

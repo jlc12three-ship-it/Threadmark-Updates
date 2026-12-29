@@ -42,7 +42,7 @@ def live(folder,env,expected,outer=False):
 def main():
     assert os.getenv("RUNNER_ENVIRONMENT")=="github-hosted" or os.environ.get('GITHUB_ACTIONS')=='true'
     table=pack()
-    text=(HERE/'Desktop.cs').read_text(encoding='utf8').replace('11.0.0.0','11.0.1.0')
+    text=(HERE/'Desktop.cs').read_text(encoding='utf8').replace('11.0.1.0','11.0.2.0')
     (ROOT/'Next.cs').write_text(text,encoding='utf8')
     compile_cs(ROOT/"Next.exe","Shell.cs","SetupCore.cs",ROOT/"Next.cs")
     test=ROOT/'Test.exe'
@@ -64,8 +64,8 @@ def main():
         p=app/'runtime/python.exe'
         # Verify signature with the actual bundled OpenSSL implementation.
         call(p,'-B','-X','utf8','-c',"from gate import KEY;from update_feed import checked_index;import pathlib,sys;assert checked_index(pathlib.Path(sys.argv[1]).read_bytes(),KEY,'10.3')['version']=='10.4';print('PASS published 10.4 release notice')",ROOT/'from-10.3.release',cwd=app,env=env)
-        live(folder,env,'11.0.0',True)
-        live(folder,env,'11.0.0')
+        live(folder,env,'11.0.1',True)
+        live(folder,env,'11.0.1')
         db=data/'threadmark.sqlite3'
         assert db.exists()
         import sqlite3
@@ -85,7 +85,7 @@ def main():
         assert (folder/"Keep my file.txt").read_text()=="keep"
         (folder/"Keep my file.txt").unlink()
         op('install')
-        live(folder,env,'11.0.0')
+        live(folder,env,'11.0.1')
         op('remove')
         with contextlib.closing(sqlite3.connect(db)) as conn:
             assert conn.execute('select k from test_preservation').fetchone()[0]=='retained'
