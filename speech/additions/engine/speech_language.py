@@ -2,7 +2,7 @@
 import os
 
 LANGUAGES = {"en": "English", "it": "Italiano", "sk": "Slovenčina"}
-MULTILINGUAL = frozenset({"turbo", "turbo-int8", "large-v3", "large-v3-int8"})
+MULTILINGUAL = frozenset({"small", "turbo", "turbo-int8", "large-v3", "large-v3-int8"})
 SHORT = {
     "it": "sì si no certo vero ok okay bene esatto grazie già giusto davvero capito aspetta basta come cosa chi quando perché dove mai non anche eh ah oh mh mm va ecco ciao salve",
     "sk": "áno hej nie jasné pravda dobre určite iste správne vďaka ďakujem rozumiem presne naozaj čo kto kedy prečo ako kde počkaj stačí nikdy už však no tak aha ach ok hmm hm ahoj",
@@ -13,7 +13,7 @@ def validate(language, model):
     if not isinstance(language, str) or language not in LANGUAGES:
         raise ValueError("Choose English, Italian or Slovak for this recording.")
     if language != "en" and model not in MULTILINGUAL:
-        raise ValueError("Italian and Slovak require Turbo or Full, including their Compact versions.")
+        raise ValueError("Italian and Slovak require Small Multilingual, Turbo or Full, including their Compact versions.")
     return language
 
 

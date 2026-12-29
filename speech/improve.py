@@ -366,6 +366,75 @@ const modelNames = {''')
            "        if weak:")
     change("web/app.js", "\". Automatic overlap suggestions and English analysis tools are designed for English speech.\"",
            "\". Automatic overlap suggestions are off. Analysis tools are designed for English.\"")
+    change("engine/models.json", "  \"base.en\": {",
+           r'''  "small": {
+    "config.json": {
+      "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/config.json",
+      "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828",
+      "size": 2370
+    },
+    "model.bin": {
+      "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/model.bin",
+      "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+      "size": 483546902
+    },
+    "tokenizer.json": {
+      "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/tokenizer.json",
+      "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+      "size": 2203239
+    },
+    "vocabulary.txt": {
+      "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/vocabulary.txt",
+      "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+      "size": 459861
+    }
+  },
+  "base.en": {''')
+    change("engine/recheck.py", "\"base.en\", \"small.en\", \"turbo\", \"large-v3\"",
+           "\"base.en\", \"small.en\", \"small\", \"turbo\", \"large-v3\"")
+    change("engine/run.py", "\"base.en\", \"small.en\", \"turbo\", \"large-v3\"",
+           "\"base.en\", \"small.en\", \"small\", \"turbo\", \"large-v3\"")
+    change("workspace.py", "\"base.en\", \"small.en\", \"turbo\", \"large-v3\"",
+           "\"base.en\", \"small.en\", \"small\", \"turbo\", \"large-v3\"")
+    change("workspace.py", "                if values[\"model\"] in COMPACT_MODELS:",
+           r'''                if values["model"] == "small":
+                    # Preserve a valid older preference on rollback.
+                    stored["model"] = "turbo"
+                    stored["smallMultilingual"] = True
+                if values["model"] in COMPACT_MODELS:''')
+    change("workspace.py", "                compact = saved.get(\"compactModel\")",
+           r'''                if model == "turbo" and saved.get("smallMultilingual") is True:
+                    model = "small"
+                compact = saved.get("compactModel")''')
+    change("workspace.py", "model = options.get(\"model\", item.get(\"model\") or \"base.en\")",
+           r'''fallback = "turbo" if item.get("language","en") != "en" else "base.en"
+            model = options.get("model", item.get("model") or fallback)''')
+    change("web/app.js", "\"small.en\": \"Small English\", turbo:",
+           "\"small.en\": \"Small English\", small: \"Small Multilingual\", turbo:")
+    change("web/app.js", "\"small.en\": \"486 MB\", turbo:",
+           "\"small.en\": \"486 MB\", small: \"486 MB\", turbo:")
+    change("web/app.js", r'''["turbo", "turbo-int8", "large-v3", "large-v3-int8"]
+          .find(id => models.includes(id))''',
+           r'''["turbo", "turbo-int8", "small", "large-v3", "large-v3-int8"]
+          .find(id => models.includes(id))''')
+    change("web/app.js", "detail.hidden = ![\"turbo\", \"turbo-int8\"].includes(recogniser.value);",
+           "detail.hidden = ![\"turbo\", \"turbo-int8\", \"small\"].includes(recogniser.value);")
+    change("web/app.js", "<label>Turbo decoding<select name=\"detail\"",
+           "<label>Decoding<select name=\"detail\"")
+    change("web/studio.js", "[\"turbo\", \"turbo-int8\"].includes(p.model)",
+           "[\"turbo\", \"turbo-int8\", \"small\"].includes(p.model)")
+    change("engine/model_cache.py", "    if model == \"large-v3\" and total:",
+           "    if model in {\"small\",\"large-v3\",\"turbo\"} and total:")
+    change("engine/model_cache.py", "f\"Full Large V3 needs {total/1e9:.2f} GB",
+           "f\"The speech model needs {total/1e9:.2f} GB")
+    change("engine/transcription_overlap.py", r'''    return (os.getenv("THREADMARK_DETAIL") == "efficient"
+            and os.getenv("THREADMARK_MODEL_ID") in ("turbo", "turbo-int8")
+            and getattr(getattr(model, "model", None), "n_mels", 0) == 128)''',
+           r'''    return (os.getenv("THREADMARK_DETAIL") == "efficient"
+            and os.getenv("THREADMARK_MODEL_ID") in ("turbo", "turbo-int8", "small")
+            and getattr(getattr(model, "model", None), "n_mels", 0) in (80,128))''')
+    change("web/app.js", "Efficient limits repeat passes",
+           "Small Multilingual uses less processing power. Efficient limits repeat passes")
     shutil.copyfile(Path(__file__).parent/'additions/engine/speech_language.py',app/'engine/speech_language.py')
     for file in [*app.glob("*.py"),*app.glob("engine/*.py")]:
         compile(file.read_bytes(),file.name,"exec")

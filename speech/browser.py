@@ -32,14 +32,13 @@ def session(home):
         finally:
             if proc.poll()==None:proc.kill()
 def sample(loc):
-    import base64
     with wave.open(str(samples/(loc+'_'+loc+'.wav')),'rb') as f:
         pcm=f.readframes(16000*17)
     out=samples/(loc+'.wav')
     with wave.open(str(out),'wb') as d:
         d.setparams((1,2,16000,0,'NONE','not compressed'))
         d.writeframes(pcm)
-    return base64.b64encode(out.read_bytes()).decode('ascii')
+    return str(out)
 def test(home):
     with session(home) as url, sync_playwright() as play:
         api(url,'queue',{'paused':True})
@@ -48,8 +47,13 @@ def test(home):
         errors=[]
         p.on("pageerror",lambda e:errors.append(str(e)))
         p.goto(url)
-        p.wait_for_function("typeof preferences!=='undefined' && preferences.model==='base.en'")
-        p.evaluate("doAction('settings')")
+        p.wait_for_load_state("networkidle")
+        p.locator('button[data-action="settings"]').click()
+        def pick(files):
+            p.locator('button[data-action="new"]').click()
+            with p.expect_file_chooser() as chooser:
+                p.locator('#form [data-action=pick]').click()
+            chooser.value.set_files(files)
         form=p.locator("#form")
         lang=form.locator("select[name=language]")
         reader=form.locator("select[name=model]")
@@ -64,23 +68,23 @@ def test(home):
         lang.select_option('sk')
         form.locator("select[name=detail]").select_option('thorough')
         form.locator("button[type=submit]").click()
-        p.wait_for_function("!dialog.open")
+        p.locator("#dialog").wait_for(state="hidden")
         prefs=api(url,'projects')['preferences']
         assert prefs['language']=='sk' and prefs['detail']=='thorough'
         print('PASS Edge settings, model filtering, keyboard selection, language preferences')
-        p.evaluate("b=>loadFile(new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],'Italian.wav',{type:'audio/wav'}))",sample('it'))
+        pick([sample('it')])
         assert lang.input_value()=='sk'
         lang.select_option('it')
         form.locator("select[name=speakers]").select_option("1")
         form.locator("select[name=detail]").select_option("efficient")
         form.locator("button[type=submit]").click()
-        p.wait_for_function("!dialog.open")
-        p.evaluate("b=>batchDialog([1,2].map(i=>new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],'Slovak'+i+'.wav',{type:'audio/wav'})))",sample('sk'))
+        p.locator("#dialog").wait_for(state="hidden")
+        pick([sample('sk'),sample('sk')])
         assert lang.input_value()=='sk'
         form.locator("select[name=speakers]").select_option("1")
         form.locator("select[name=detail]").select_option("efficient")
         form.locator("button[type=submit]").click()
-        p.wait_for_function("!dialog.open")
+        p.locator("#form h2",has_text="Processing queue").wait_for()
         ids=api(url,'queue')['pending']
         assert len(ids)==3
         assert [api(url,'project/'+key)['language'] for key in ids]==['it','sk','sk']
