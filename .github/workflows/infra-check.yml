@@ -21,6 +21,33 @@ jobs:
           python-version: '3.12'
       - name: Check archived source and update integrity
         run: python infrastructure/recover.py
+      - name: Check embedded environment
+        if: hashFiles('infrastructure/runtime.py') != ''
+        run: python infrastructure/runtime.py
       - name: Test desktop infrastructure
         if: hashFiles('infrastructure/verify.py') != ''
         run: python infrastructure/verify.py
+  weights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python infrastructure/recover.py
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: |
+            recovered/models
+            recovered/analysis_models/*/model.bin
+          key: tm-weights-104-v1
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python infrastructure/models.py
+          pip install --only-binary=:all: 'torch==2.7.1+cpu' --index-url https://download.pytorch.org/whl/cpu
+          pip install --only-binary=:all: 'transformers==4.57.3' 'ctranslate2==4.9.4' 'numpy<2.4'
+          python infrastructure/analysis.py

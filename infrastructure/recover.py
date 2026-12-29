@@ -20,12 +20,17 @@ def recover(dest):
                 raise ValueError("Damaged delta")
             if row["version"] == "10.3":
                 with tempfile.TemporaryDirectory() as tmp:
+                    checkout = Path(tmp)/"src"
                     bundle = Path(tmp)/"baseline.bundle"
                     bundle.write_bytes(z.read("changes/Validation/preview-10.3.bundle"))
-                    subprocess.run(["git","-c","core.autocrlf=false","clone","--quiet","--branch","update103",str(bundle),str(dest)],check=True)
-                    if subprocess.check_output(["git","-C",str(dest),"rev-parse","HEAD"]).strip()!=b"5255ece7ccb09a6740e00d737c6108f67bbeaa32":
+                    subprocess.run(["git","-c","core.autocrlf=false","clone","--quiet","--branch","update103",str(bundle),str(checkout)],check=True)
+                    if subprocess.check_output(["git","-C",str(checkout),"rev-parse","HEAD"]).strip()!=b"5255ece7ccb09a6740e00d737c6108f67bbeaa32":
                         raise ValueError("Unexpected source revision")
-                shutil.rmtree(dest/".git", onexc=lambda f,p,e:(Path(p).chmod(0o700),f(p)))
+                    shutil.copytree(checkout/"Threadmark",dest)
+                    for name in ("Validation-10.3","Validation-10.2"):
+                        shutil.copytree(checkout/name,ROOT/name)
+                    converter = next((checkout/"Validation-6.5").rglob("convert_reader.py"))
+                    shutil.copyfile(converter, ROOT/"convert_reader.py")
             manifest = json.loads(z.read("manifest.json"))
             for name,size,sha,changed in manifest["files"]:
                 if changed and not name.startswith("Validation/"):
