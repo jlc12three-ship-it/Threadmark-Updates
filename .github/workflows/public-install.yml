@@ -1,0 +1,24 @@
+name: Threadmark 11.1 public installer first use
+on:
+  push:
+    branches: [verify/threadmark-11.1-first-use]
+permissions:
+  contents: read
+jobs:
+  first-use:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - name: Check first model download on the public Windows install and an independent offline replay
+        env:
+          SETUP_URL: 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.1/Threadmark-11.1-Setup.exe'
+          EXPECTED_SETUP: 'f65b126636cea1ca530957fe4ddc1235671856c389bb57434a4500193e08ea68'
+        run: python -B -u -X utf8 speech/public_install.py
