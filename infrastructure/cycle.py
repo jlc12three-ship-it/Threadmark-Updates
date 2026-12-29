@@ -8,7 +8,7 @@ from update_package import PRODUCT,Invalid,digest
 from release import VERSION
 root=Path.cwd()
 ci=Path(sys.argv[1])
-data=Path(os.environ["THREADMARK_HOME"])
+data=Path(os.environ["THREADMARK_HOME"]).resolve()
 nxt="11.0.2"
 openssl=shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
 def exercise(t):
@@ -63,6 +63,7 @@ def exercise(t):
             if outcome=="corrupt":return Response(bytes([payload[0]^1])+payload[1:])
             return Response(payload)
     u=du.Updates(data,root)
+    assert u.usable, u.error
     downloads=[]
     with patch.object(feed.http.client,"HTTPSConnection",Connection):
         for outcome in ("interrupted","corrupt","offline"):
@@ -72,7 +73,10 @@ def exercise(t):
         name=f"Threadmark-{nxt}-Update-from-{VERSION}.zip"
         (u.inbox/name).write_bytes(payload)
         assert not u.local(VERSION)
-        assert gate.before(u)==nxt, u.error
+        checked=gate.before(u)
+        if checked!=nxt:
+            print((data/'Logs/desktop.log').read_text(encoding='utf8')[-900:])
+        assert checked==nxt, u.error
         assert u.state["trial"]==nxt
         print("PASS staged signed update and startup probe",flush=True)
         with patch.dict(os.environ,{"ODDWORKS_ACTION":"auto"}):

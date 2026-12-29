@@ -92,7 +92,9 @@ with tempfile.TemporaryDirectory() as tmp:
     text=(HERE/'Desktop.cs').read_text(encoding='utf8').replace('11.0.1.0','11.0.2.0')
     (ROOT/'Next.cs').write_text(text,encoding='utf8')
     compile_cs(ROOT/"Next.exe","Shell.cs","SetupCore.cs",ROOT/"Next.cs")
-    probe=inbox/"Isolated test data"
+    probe=local.resolve()/"Isolated test data"
+    assert not probe.exists()
+    print("Temporary path needs expansion",inbox!=inbox.resolve(),flush=True)
     (probe/"projects").mkdir(parents=True)
     (probe/"projects"/"keep.txt").write_bytes(b"preserved")
     testenv=dict(os.environ,THREADMARK_HOME=str(probe),FFMPEG=str(ff))
