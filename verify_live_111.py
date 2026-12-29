@@ -24,6 +24,14 @@ cfg=json.loads(Path('publisher.json').read_bytes())
 event=threading.Event()
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)
+    for previous,following in (("10.2","10.3"),("10.3","10.4"),("10.4","11.0.1")):
+        with tempfile.TemporaryDirectory() as tmp_previous:
+            dest=Path(tmp_previous)
+            offer=feed.remote(cfg,previous,dest,event,check_only=True)
+            assert offer and offer["version"]==following
+            item=feed.remote(cfg,previous,dest,event,expected=offer)
+            with zipfile.ZipFile(dest/item) as archive:
+                assert not archive.testzip()
     doc=feed.remote(cfg,'11.0.1',folder,event,check_only=True)
     assert doc and doc['version']=='11.1' and doc['sha256']==sys.argv[1]
     assert feed.remote(cfg,'11.1',folder,event,check_only=True) is None
@@ -34,13 +42,13 @@ with tempfile.TemporaryDirectory() as tmp:
         assert all(not changed for k,n,h,changed in rows if k.startswith(('models/','runtime/','analysis_models/')))
 """
 def run():
-    for delay in [0,12,24,36,45,60,75,80,100]:
+    for delay in [0,10,20]:
         time.sleep(delay)
         res=subprocess.run([app/'runtime/python.exe','-B','-X','utf8','-c',script,os.environ['EXPECTED_DELTA']],cwd=app,env=env,timeout=140,capture_output=True)
         if res.returncode==0:break
-        print('Waiting for signed public update cache',flush=True)
+        print('Checking signed public update cache',res.stderr.decode('utf8','replace').splitlines()[-1][:170],flush=True)
     else:raise RuntimeError('Cannot validate published notices')
-    print('PASS current and previous signed notices, live ZIP and old manifest reader',flush=True)
+    print('PASS signed notices and live downloads from 10.2 through 11.1, ZIP integrity and 11.0.1 manifest reader',flush=True)
     (data/'projects').mkdir(parents=True,exist_ok=True)
     marker=data/'projects/retain-qa.txt'
     marker.write_text('preserve')
