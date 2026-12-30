@@ -1,0 +1,13 @@
+{
+  "engine/inference.py": {
+    "before": "34303300adca38da346beaee45d18e4797e0569422bb802b551558d627d3f632",
+    "after": "a0111cd16c61f611c5248dc392d7cbded158249eab79604bedc1c420ea65f5b7",
+    "edits": [
+      [
+        24,
+        24,
+        "    if model==\"rapid\" and mode==\"balanced\" and cores==4:\n        # Reserve two native execution lanes for speaker localisation.\n        # Other hardware sizes and explicit wide/quiet modes keep their\n        # established budgets until their own parity tests pass.\n        return 2\n"
+      ]
+    ]
+  }
+}
