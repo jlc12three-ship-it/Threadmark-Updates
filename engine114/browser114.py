@@ -50,7 +50,7 @@ def test(home):
         p.wait_for_load_state("networkidle")
         p.locator('button[data-action="settings"]').click()
         def pick(files):
-            p.locator('button[data-action="new"]').click()
+            p.locator('#sidebar button[data-action="new"]').click()
             with p.expect_file_chooser() as chooser:
                 p.locator('#form [data-action=pick]').click()
             chooser.value.set_files(files)
