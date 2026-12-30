@@ -1,0 +1,174 @@
+name: Threadmark 11.3 Windows qualification
+on:
+  push:
+    branches: [verify/threadmark-11.3]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 42
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download, verify and unpack Threadmark 11.2
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.2/Threadmark-11.2-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == 'c65c3c0118deac95fdd526a63f5539d86abd8cd5ebeeffe7a98912142b9efb3c'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Validate the Windows speech changes against the released tree
+        working-directory: baseline/App
+        run: |
+          python -X utf8 -u ../../speech/turbo113.py
+          if ($LASTEXITCODE) { throw "Overlay failed" }
+          node --check web/app.js
+          node --check web/studio.js
+      - name: Prepare licensed evaluation speech and verified Turbo weights
+        working-directory: baseline/App
+        run: python -X utf8 -u ../../speech/fixtures.py
+      - name: Exercise the embedded timing, join and speaker regression tests
+        working-directory: baseline/App
+        run: |
+          $env:THREADMARK_HOME="$env:RUNNER_TEMP\Threadmark QA"
+          $env:FFMPEG=(Resolve-Path runtime/site/imageio_ffmpeg/binaries/ffmpeg*.exe).Path
+          runtime/python.exe -B -X utf8 -m unittest discover -s engine -p 'test_*.py'
+      - name: Run offline concurrency, recording recovery and language tests
+        working-directory: baseline/App
+        run: runtime/python.exe -B -X utf8 -u ../../speech/qa.py
+      - name: Check Turbo limits, recovery, existing preferences and memory budget
+        working-directory: baseline/App
+        run: runtime/python.exe -B -X utf8 -u ../../speech/test_turbo112.py
+      - name: Verify download recovery and Turbo boundary handling
+        working-directory: baseline/App
+        run: |
+          runtime/python.exe -B -X utf8 -u ../../speech/test_download113.py
+          if ($LASTEXITCODE) { throw 'Transfer tests failed' }
+          runtime/python.exe -B -X utf8 -u ../../speech/test_turbo113.py
+      - name: Check browser queue, actual language imports and local rechecks
+        working-directory: baseline/App
+        run: |
+          python -m pip install --disable-pip-version-check -q playwright==1.56.0
+          python -X utf8 -u ../../speech/browser113.py
+      - name: Check PDF glyphs in both desktop rendering engines
+        working-directory: baseline/App
+        run: |
+          runtime/python.exe -B -X utf8 -m unittest test_pdf_export
+          if ($LASTEXITCODE) { throw 'PDF tests failed' }
+          python -m pip install -q --disable-pip-version-check pymupdf==1.26.5 pypdfium2==4.30.0 numpy==2.2.6
+          python -X utf8 -u ../../speech/pdf_check.py
+  held-out-languages:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download, verify and unpack Threadmark 11.2
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.2/Threadmark-11.2-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == 'c65c3c0118deac95fdd526a63f5539d86abd8cd5ebeeffe7a98912142b9efb3c'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Check new recordings with original-language recognition and separate left and right channels
+        working-directory: baseline/App
+        run: |
+          python -X utf8 -u ../../speech/turbo113.py
+          if ($LASTEXITCODE) { throw 'Overlay failed' }
+          python -X utf8 -u ../../speech/languages.py
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 21
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 248479521146b9aeb6407dc623666039da6d9535
+          path: channel
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download, verify and unpack Threadmark 11.2
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.2/Threadmark-11.2-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == 'c65c3c0118deac95fdd526a63f5539d86abd8cd5ebeeffe7a98912142b9efb3c'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Build and exercise clean installation, offline recovery and validated 11.2 delta
+        run: python -B -X utf8 -u speech/build113.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Threadmark-11.3-tested
+          path: |
+            out/Threadmark-11.3-Setup.exe
+            out/Threadmark-11.3-Setup.exe.sha256
+            out/Threadmark-11.3-Update-from-11.2.zip
+            out/delta.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 4
+  turbo-speed:
+    runs-on: windows-2022
+    timeout-minutes: 44
+    strategy:
+      fail-fast: false
+      matrix:
+        recording: [paired, long]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download, verify and unpack Threadmark 11.2
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.2/Threadmark-11.2-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == 'c65c3c0118deac95fdd526a63f5539d86abd8cd5ebeeffe7a98912142b9efb3c'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Compare completed Turbo queue jobs and word errors
+        working-directory: baseline/App
+        env:
+          QA_LENGTH: ${{ matrix.recording }}
+        run: python -B -u -X utf8 ../../speech/paired113.py
