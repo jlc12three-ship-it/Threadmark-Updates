@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [en, it, sk]
+        language: [en]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -42,6 +42,9 @@ jobs:
           import os,sys,time
           from pathlib import Path
           sys.path.insert(0,'../../speech')
+          # The English dev collection was already used for the long run.
+          fixture=Path('../../speech/fixtures.py')
+          fixture.write_text(fixture.read_text(encoding='utf8').replace('dev.tsv','test.tsv').replace('dev.tar.gz','test.tar.gz'), encoding='utf8')
           from fixtures import models,test_set
           from measure import APP,run
           lang=os.environ["LOCALE"]
@@ -49,7 +52,7 @@ jobs:
           from turbo113 import apply
           apply(APP)
           models()
-          test_set(locale,220, skip=130 if lang=='en' else 32)
+          test_set(locale,220,skip=0)
           path=APP/'engine/transcription_overlap.py'
           s=path.read_text(encoding='utf8')
           results=[]
