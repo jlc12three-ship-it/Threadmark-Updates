@@ -1,0 +1,29 @@
+name: Threadmark anonymous speaker constraints research
+on:
+  push:
+    branches: [verify/threadmark-117-speaker-constraints]
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Verify and unpack exact signed 11.5 installer
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.5/Threadmark-11.5-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='3472e43adaa7868231f3b639a2ecc093f93415889a0c0ed8f59427dbbd083dca'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Measure acoustic identity constraints
+        working-directory: baseline/App
+        run: runtime/python.exe -B -X utf8 -u ../../engine116/identitylab/trial.py
