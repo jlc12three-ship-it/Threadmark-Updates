@@ -1,0 +1,38 @@
+name: Threadmark 11.4 Rapid timing and language-specific context screening
+on:
+  push:
+    branches: [verify/threadmark-114-windows]
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        recording: [en, it-sk]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Verify and unpack released setup
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.3/Threadmark-11.3-Setup.exe',timeout=120) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='59ece2addf5b8be11305bd7aefc1c51fd6f6e32f6d7a2c854d3a8013abf95821'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Apply candidate policy
+        working-directory: baseline/App
+        run: python -X utf8 ../../engine114/overlay.py
+      - name: Compare real timed recognition and word error on fresh checkpoints
+        working-directory: baseline/App
+        env:
+          QA_CASE: ${{ matrix.recording }}
+        run: runtime/python.exe -B -X utf8 -u ../../engine114/rapid_windows.py
