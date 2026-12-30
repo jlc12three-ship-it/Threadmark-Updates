@@ -1,5 +1,8 @@
 """Integrated language-aware window policy gates, independent from shipping."""
 import os
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 from rapid_qa import ready,compare,queue
 ready()
 case=os.getenv('QA_CASE','long')
