@@ -1,5 +1,5 @@
 """Inspect anonymous count selection on real multi-party speech without ASR."""
-import sys,json,os
+import sys,json,os,wave
 from collections import Counter,defaultdict
 from pathlib import Path
 import numpy as np
@@ -32,7 +32,8 @@ def score(turns,reference):
 
 def inspect(meeting,kind):
     words=prepare(meeting,APP.parent.parent/'samples',kind)
-    audio=decode_audio(APP.parent.parent/'samples/meeting.wav',SAMPLE_RATE)
+    with wave.open(str(APP.parent.parent/'samples/meeting.wav'),"rb") as source:
+        audio=np.frombuffer(source.readframes(source.getnframes()),dtype="<i2").astype(np.float32)/32768.0
     folder=model_cache.installed(APP/'models','speakers')
     if folder is None:folder=model_cache.prepare(APP/'models','base.en',0,lambda *a:None)['speakers']
     with voice_runtime.session():
