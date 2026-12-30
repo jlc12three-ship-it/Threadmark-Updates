@@ -1,0 +1,127 @@
+name: Threadmark discussion benchmark with multiple active speakers
+on:
+  push:
+    branches: [verify/threadmark-113-discussion]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 42
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download, verify and unpack Threadmark 11.2
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.2/Threadmark-11.2-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == 'c65c3c0118deac95fdd526a63f5539d86abd8cd5ebeeffe7a98912142b9efb3c'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Test a mixed-headset meeting clip on the same machine, aggregate metrics only
+        working-directory: baseline/App
+        shell: python
+        run: |
+          # AMI Meeting Corpus, Carletta et al. (2005), AMI Consortium / University of Edinburgh. https://groups.inf.ed.ac.uk/ami/ CC BY 4.0
+          # https://creativecommons.org/licenses/by/4.0/ . Temporary two-minute crop only.
+          # Never upload speech or transcripts. Compare lexemes and timing by digest.
+          import sys, time, tempfile, shutil, wave, zipfile, urllib.request
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          sys.path.insert(0,'../../speech')
+          from measure import run,tokens
+          from fixtures import APP,DIR,models
+          from turbo113 import apply
+          meeting="ES2004a"
+          start,end=60,240
+          base="https://huggingface.co/datasets/ggfox00000/dia-AMICorpus-all/resolve/a249db53de253a3a0a864c93a51d613159dfec7c/"
+          def fetch(url,dest):
+              for delay in [0,5,10]:
+                  time.sleep(delay)
+                  try:
+                      with urllib.request.urlopen(url,timeout=85) as r, dest.open('wb') as f:
+                          assert r.geturl().startswith('https://')
+                          shutil.copyfileobj(r,f)
+                      return
+                  except OSError:
+                      if delay==10:raise
+          with tempfile.TemporaryDirectory() as tmp:
+              tmp=Path(tmp)
+              fetch(base+"amicorpus/"+meeting+"/audio/"+meeting+".Mix-Headset.wav",tmp/'m.wav')
+              words=[]
+              for channel in "ABCD":
+                  dest=tmp/(channel+'.xml')
+                  fetch(base+"ami_public_manual_1.6.2/words/"+meeting+"."+channel+".words.xml",dest)
+                  assert dest.stat().st_size<8000000
+                  for word in ET.fromstring(dest.read_bytes()):
+                      if word.tag!='w' or not word.text or 'starttime' not in word.attrib:continue
+                      t=float(word.get('starttime'))
+                      words.append((t,word.text,channel))
+              words.sort(key=lambda w:w[0])
+              # Select solely by reference, before transcription. Most evenly
+              # represented fourth speaker, then third, then second.
+              def counts(t0):
+                  return sorted(sum(len(tokens(w)) for t,w,ch in words if t0<=t<t0+120 and ch==c) for c in "ABCD")
+              start=max(range(240,int(words[-1][0])-120,10),key=counts)
+              end=start+120
+              words=[x for x in words if start<=x[0]<end]
+              print('STATS reference words by speaker',counts(start))
+              num=len(set(w[-1] for w in words))
+              assert num>=2 and len(words)>100
+              with wave.open(str(tmp/'m.wav'),'rb') as src:
+                  assert src.getframerate()==16000 and src.getnchannels()==1 and src.getsampwidth()==2
+                  src.setpos(16000*start)
+                  data=src.readframes((end-start)*16000)
+                  assert len(data)==32000*(end-start)
+              with wave.open(str(DIR/'meeting.wav'),'wb') as dst:
+                  dst.setparams((1,2,16000,0,'NONE','not compressed'))
+                  dst.writeframes(data)
+              text=' '.join(w[1] for w in words)
+              (DIR/'meeting.txt').write_text(text,encoding='utf8')
+              print("TEST SET",meeting,start,end,"speakers",len(set(w[-1] for w in words)),"tokens",len(tokens(text)),flush=True)
+          models()
+          import itertools,collections
+          def score(doc,setting):
+              reference=[(u,t-start,c) for t,w,c in words for u in tokens(w)]
+              hyp=[(u,w['start'],s['speaker']) for s in doc['segments'] for w in s['words'] for u in tokens(w['text'])]
+              # Largest in-order set of equal words within 600 ms, with lower time error
+              # breaking ties. Each token is eligible only once. No transcript logging.
+              prior=[(0,0.,[]) for _ in range(len(hyp)+1)]
+              for token,t,actual in reference:
+                  row=[(0,0.,[])]
+                  for j,(u,v,predicted) in enumerate(hyp):
+                      best=max(prior[j+1],row[-1],key=lambda x:x[:2])
+                      if token==u and abs(t-v)<=.6:
+                          k,err,pairs=prior[j]
+                          best=max(best,(k+1,err-abs(t-v),pairs+[(actual,predicted)]),key=lambda x:x[:2])
+                      row.append(best)
+                  prior=row
+              n,_,pairs=prior[-1]
+              refs={x[-1] for x in reference}
+              outputs={x[-1] for x in hyp}
+              assert len(refs)==num and n>0
+              options=list(outputs)+[None]*max(0,len(refs)-len(outputs))
+              good=max(sum(m.get(c)==label for c,label in pairs)
+                       for mapping in itertools.permutations(options,len(refs)) for m in [dict(zip(refs,mapping))])
+              print('METRIC',setting,'reference',len(reference),'matched',n,'correct speaker',good,
+                  'incorrect',n-good,'labels',len(outputs),'label sizes',sorted(collections.Counter(x[-1] for x in hyp).values()),flush=True)
+              return (len(outputs),n,good)
+          with tempfile.TemporaryDirectory() as cache:
+              before=run('11.2 auto',loc='meeting',flags=('--detail','efficient'),cache=cache)[0]
+              score(before,'11.2 auto')
+          apply(APP)
+          with tempfile.TemporaryDirectory() as cache:
+              for n in (0,num):
+                  label='11.3 '+('known count' if n==num else 'auto')
+                  doc,_=run(label,loc='meeting',flags=('--detail','efficient'),n=n,cache=cache)
+                  score(doc,label)
