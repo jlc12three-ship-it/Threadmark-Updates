@@ -43,7 +43,7 @@ def test_previous(d,following):
     model=NS(model=NS(device='cpu'),native_rapid=False)
     with patch.dict(os.environ,THREADMARK_CHECKPOINT_DIR=d,THREADMARK_LANGUAGE='en',THREADMARK_DETAIL='thorough',THREADMARK_MODEL_ID='turbo'):
         value=trans.decode_chunk(audio,model,0,1,[],None,next_window=following)
-        assert value==expected
+        assert value==tuple(expected)
 with tempfile.TemporaryDirectory() as d:test_previous(d,None)
 with tempfile.TemporaryDirectory() as d:test_previous(d,(.5,2.,[]))
 print('PASS 11.4 direct and seam-specific Whisper checkpoints reused')
