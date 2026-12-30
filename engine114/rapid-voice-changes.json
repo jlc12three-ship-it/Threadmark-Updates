@@ -1,0 +1,45 @@
+{
+  "engine/rapid_backend.py": {
+    "before": "63902d4f009c70ad0b1373ba357a4efa4d3e18893f56f8ad81e2c2e541f2c50e",
+    "after": "6cc1a2d431d9b2b7d103bb30e050896f9d30992a757763ca322151884850f38b",
+    "edits": [
+      [
+        65,
+        66,
+        "                         probability=round(probability,3),\n                         core_end=round(min(b,max(a+.04,max(starts[i] for i in ids)+.08)),3)))\n"
+      ],
+      [
+        100,
+        101,
+        "        return [dict(w,start=round(w[\"start\"]+offset,3),end=round(w[\"end\"]+offset,3),**({\"core_end\":round(w[\"core_end\"]+offset,3)} if \"core_end\" in w else {})) for w in words]\n"
+      ],
+      [
+        172,
+        173,
+        "        segment=NS(words=[NS(word=w[\"text\"],start=w[\"start\"],end=w[\"end\"],probability=w[\"probability\"],core_end=w.get(\"core_end\")) for w in words],\n"
+      ]
+    ]
+  },
+  "engine/render_transcript.py": {
+    "before": "a58531518f754c8bad7c589f49bb20be504462de207a458fdf3c2ef3388ac3c5",
+    "after": "31a6b34abf0ed1a7883d2f84da4e32beb71faf763ead4e7272d384a0084db430",
+    "edits": [
+      [
+        81,
+        82,
+        "        original = speaker_for(word, active, mark_overlap=True)\n        speakers[index] = original\n        # The token emission span is not necessarily the full duration of a\n        # word. Restrict this experiment to a corroborated acoustic core and\n        # a trailing decoder advance, and keep all disputed labels visible.\n        core_end = word.get(\"core_end\")\n        if core_end is None or word[\"end\"]-core_end<.20 or word.get(\"probability\",0)<.6:\n            continue\n        if original is not None and original != OVERLAP:\n            continue\n        core = dict(word, end=core_end)\n        proposed = speaker_for(core, active, mark_overlap=True)\n        if proposed is None or proposed == OVERLAP:\n            continue\n        c0,c1=core[\"start\"],core[\"end\"]\n        own=[t for t in active if t[\"speaker\"]==proposed and not any(t.get(k) for k in (\"unidentified_overlap\",\"provisional\",\"voice_review\",\"rechecked\")) and t[\"start\"]<=c0+.02 and t[\"end\"]>=c1-.02]\n        if not own or any(t[\"speaker\"]!=proposed and t[\"start\"]<c1+.05 and t[\"end\"]>c0-.03 for t in active):\n            continue\n        # The competing speaker can only begin after the emitted core.\n        if not any(t[\"speaker\"]!=proposed and c1+.05<=t[\"start\"]<word[\"end\"] for t in active):\n            continue\n        speakers[index]=proposed\n        word[\"check_voice\"]=True\n"
+      ]
+    ]
+  },
+  "engine/transcription_overlap.py": {
+    "before": "48c2247d8368a5b64943f809df1ebd9d80dd06b32a00d22565948e340d8893e4",
+    "after": "c79a922c4a2634f314f606ff7712bc9596c9a34b41008ed22dd1ef67a4130458",
+    "edits": [
+      [
+        490,
+        491,
+        "         \"text\": word.word, \"probability\": round(float(word.probability), 3),\n         **({\"core_end\":round(min(stop,start+word.core_end),3)} if getattr(word,\"core_end\",None) is not None else {})}\n"
+      ]
+    ]
+  }
+}
