@@ -18,7 +18,7 @@ import sherpa_onnx
 ARCHIVE='sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2'
 SHA='45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d'
 URL='https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'+ARCHIVE
-FILES=('encoder.int8.onnx','decoder.int8.onnx','joiner.int8.onnx','tokens.txt')
+FILES=('encoder.int8.onnx','decoder.int8.onnx','joiner.int8.onnx','tokens.txt','encoder.int8.weights')
 
 def provision(folder):
     folder.mkdir(exist_ok=True)
@@ -47,7 +47,7 @@ def provision(folder):
     return folder
 
 def recognizer(folder,threads=4):
-    enc,dec,join,tok=[str(folder/n) for n in FILES]
+    enc,dec,join,tok=[str(folder/n) for n in FILES[:4]]
     return sherpa_onnx.OfflineRecognizer.from_transducer(encoder=enc,decoder=dec,joiner=join,tokens=tok,
         num_threads=threads,model_type="nemo_transducer",feature_dim=128,decoding_method="greedy_search",provider="cpu")
 
