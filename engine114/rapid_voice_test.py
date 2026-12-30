@@ -8,7 +8,10 @@ from meeting_fixture import prepare
 from meeting_compare import matched_score
 from fixtures import DIR
 from measure import run
-from overlay import apply
+import importlib.util
+spec=importlib.util.spec_from_file_location("exact_candidate_overlay",ROOT/"overlay.py")
+overlay=importlib.util.module_from_spec(spec);spec.loader.exec_module(overlay)
+apply=overlay.apply
 ready()
 changes=ROOT/'rapid-voice-changes.json'
 saved={APP/p:(APP/p).read_bytes() for p in json.loads(changes.read_text())}
