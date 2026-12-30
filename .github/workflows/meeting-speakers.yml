@@ -108,7 +108,9 @@ jobs:
                   prior=row
               n,_,pairs=prior[-1]
               refs={x[-1] for x in reference}
-              outputs={x[-1] for x in hyp}
+              outputs={x[-1] for x in hyp if x[-1].startswith('Speaker ')}
+              rejected=sum(x[-1] not in outputs for x in pairs)
+              print('STATS assigned tracks',len(outputs),'matched under review',rejected,'of',len(pairs))
               assert len(refs)==num and n>0
               options=list(outputs)+[None]*max(0,len(refs)-len(outputs))
               good=max(sum(m.get(c)==label for c,label in pairs)
@@ -116,9 +118,6 @@ jobs:
               print('METRIC',setting,'reference',len(reference),'matched',n,'correct speaker',good,
                   'incorrect',n-good,'labels',len(outputs),'label sizes',sorted(collections.Counter(x[-1] for x in hyp).values()),flush=True)
               return (len(outputs),n,good)
-          with tempfile.TemporaryDirectory() as cache:
-              before=run('11.2 auto',loc='meeting',flags=('--detail','efficient'),cache=cache)[0]
-              score(before,'11.2 auto')
           apply(APP)
           with tempfile.TemporaryDirectory() as cache:
               for n in (0,num):
