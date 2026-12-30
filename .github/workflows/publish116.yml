@@ -1,0 +1,73 @@
+name: Publish tested Threadmark 11.6 files
+on:
+  push:
+    branches: [publish/threadmark-11.6]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: threadmark-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'jlc12three-ship-it/Threadmark-Updates' && github.ref == 'refs/heads/publish/threadmark-11.6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      VERIFIED_RUN: '52856323389'
+      VERIFIED_SHA: '6184a33842675fca6a56d511ca460a24af830572'
+      EXPECTED_SETUP: 'a0ee6e34a8951a7af25985262e35dc5986a9db59699ccd8dcf36d3acf9f63578'
+      EXPECTED_DELTA: 'c39b6a12c40d7783f2cf3bf9b175f46df435521060fe8fd9c37e2f70f58cc0d1'
+    steps:
+      - name: Verify the immutable Windows qualification run
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/$VERIFIED_RUN" > run.json
+          jq -e --arg sha "$VERIFIED_SHA" '.head_sha==$sha and .conclusion=="success" and .head_branch=="verify/threadmark-11.6-package" and .path==".github/workflows/package116.yml"' run.json
+          gh api "repos/$REPO/actions/runs/52856237735" | jq -e '.head_sha=="6184a33842675fca6a56d511ca460a24af830572" and .conclusion=="success"'
+          gh api "repos/$REPO/actions/runs/52855330506/jobs" | jq -e '[.jobs[] | select(.name=="policy (easy)" or .name=="policy (hard)" or .name=="policy (en)" or .name=="policy (sk)")] | length==4 and all(.[]; .conclusion=="success")'
+          gh api "repos/$REPO/actions/runs/52854901555/jobs" | jq -e 'any(.jobs[]; .id==163621554898 and .conclusion=="success") and any(.jobs[]; .id==163621554836 and .conclusion=="success")'
+          gh run download "$VERIFIED_RUN" -R "$REPO" -n Threadmark-11.6-tested -D dist
+          cd dist
+          echo "$EXPECTED_SETUP  Threadmark-11.6-Setup.exe" | sha256sum --check -
+          echo "$EXPECTED_DELTA  Threadmark-11.6-Update-from-11.5.zip" | sha256sum --check -
+          unzip -tq Threadmark-11.6-Update-from-11.5.zip
+          jq -e --arg hash "$EXPECTED_DELTA" '.base=="11.5" and .version=="11.6" and .sha256==$hash' delta.json
+      - name: Stage the verified delta and retain the previous signed feed
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          name=Threadmark-11.6-Update-from-11.5.zip
+          if gh api "repos/$REPO/contents/$name" > existing.json 2>/dev/null; then
+            jq -r .content existing.json | base64 -d | sha256sum | grep -F "$EXPECTED_DELTA"
+          else
+            python3 -c "import base64,json,sys;print(json.dumps({'message':'Stage tested Threadmark 11.6 speech update','branch':'main','content':base64.b64encode(open(sys.argv[1],'rb').read()).decode()}))" "$name" | gh api --method PUT "repos/$REPO/contents/$name" --input - --jq .content.sha
+          fi
+          gh api "repos/$REPO/contents/$name" --jq .content | base64 -d | sha256sum | grep -F "$EXPECTED_DELTA"
+      - name: Publish the exact Windows installer and independently download it
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          tag=v11.6
+          if ! gh release view "$tag" -R "$REPO" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$REPO" --target "$VERIFIED_SHA" --draft --title "Threadmark 11.6 for Windows x64" --notes "Threadmark 11.6 improves optional Rapid CPU recognition on four-logical-CPU Balanced workloads in English and Slovak, preserving the existing policy in other languages. In a matched four-person meeting the candidate completed in 59.34 instead of 69.96 seconds with identical text and speaker assignments; in a five-minute English test it reached 2.30 instead of 1.90 times real time, with WER 4.23 instead of 3.43 percent. Held-out Slovak single-voice recognition improved from 17.41 to 7.78 percent WER and cut elapsed time by 17.5 percent. Results vary with hardware and recording. Quiet-boundary scheduling preserves activity coverage and uses native timestamps. Deep separation uses fewer verified overlapping tiles for eligible short clips; in two held-out mixtures this reduced processing time by 33 to 38 percent with nearly unchanged SI-SDR. Portuguese kept its released scheduling after a speed regression; Italian and French text results matched the release. The experimental speaker-overlap scout and targeted gap laboratory are not included. Existing models, projects, preferences, bootstrap installer and signed update mechanism are preserved; no Astropatch changes. Windows Authenticode is not configured." Threadmark-11.6-Setup.exe Threadmark-11.6-Setup.exe.sha256
+          fi
+          gh release download "$tag" -R "$REPO" -p 'Threadmark-11.6-Setup.exe' -D checked
+          echo "$EXPECTED_SETUP  checked/Threadmark-11.6-Setup.exe" | sha256sum --check -
+          # The unattended installer in the currently deployed Astropatch
+          # validates the exact 11.2 installer. Keep that bootstrap available.
+          test "$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')" = 'v11.2'
+          id=$(gh api "repos/$REPO/releases?per_page=100" --jq '.[] | select(.tag_name=="v11.6") | .id')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api --method PATCH "repos/$REPO/releases/$id" -F draft=false -f make_latest=false --silent
+          if [ "$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')" != 'v11.2' ]; then
+            gh release edit v11.2 -R "$REPO" --latest
+          fi
+          test "$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')" = 'v11.2'
+          gh api "repos/$REPO/releases/tags/$tag" | jq -e --arg hash "$EXPECTED_SETUP" '.draft==false and .prerelease==false and any(.assets[]; .name=="Threadmark-11.6-Setup.exe" and .digest==("sha256:"+$hash))'
+          echo "PASS Astropatch bootstrap and direct installer metadata"
+          curl -fLsS --retry 5 --retry-all-errors "https://github.com/$REPO/releases/download/$tag/Threadmark-11.6-Setup.exe" -o public.exe
+          echo "$EXPECTED_SETUP  public.exe" | sha256sum --check -
+          echo "PASS published Windows release and SHA-256 verified"
