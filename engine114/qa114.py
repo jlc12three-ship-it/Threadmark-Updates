@@ -116,7 +116,7 @@ def checks(home):
             assert '--assist' not in flags and flags[flags.index('--language')+1]==lang
             assert lib.get(key)['language']==lang
         demo=next(lib.get(item['id']) for item in lib.all() if item['kind']=='demo')
-        for lang,txt in [('it','È già l’ora del caffè.'),('sk','Ďakujem, kôň a žltý dážď.')]:
+        for lang,txt in [('it','È già l’ora del caffè.'),('sk','Ďakujem, kôň a žltý dážď.'),('es','¿Qué pasó? ¡Sí!'),('fr','L’été à Noël.'),('de','Grüße, zwölf Jahre.'),('pt','João, coração e ação.')]:
             sample=json.loads(json.dumps(demo))
             sample['language']=lang
             sample['segments'][0].update(text=txt)

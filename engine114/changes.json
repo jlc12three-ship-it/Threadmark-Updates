@@ -89,6 +89,22 @@
       ]
     ]
   },
+  "formats.py": {
+    "before": "07565e9aadeab3ae9900dcc1ca0e468c46e3ac866b37ca23bb3c0c376ba9968a",
+    "after": "c886a5ad9379fb52b64d454af1d0b077f78863fe7c214f3c23468b349a98c25f",
+    "edits": [
+      [
+        166,
+        166,
+        "    from engine.speech_language import LANGUAGES as supported_languages\n"
+      ],
+      [
+        169,
+        170,
+        "        **({\"language\": raw[\"language\"]} if isinstance(raw.get(\"language\"), str) and raw[\"language\"] in supported_languages else {}),\n"
+      ]
+    ]
+  },
   "release.py": {
     "before": "9b2442e7f89175918d312d93de53bab88583a5917574d42de1b729fbac78fc09",
     "after": "a4e6415f6e563b0c46f003724f32c4637e8d60f58b754c9f8c8e35923f3333f7",
