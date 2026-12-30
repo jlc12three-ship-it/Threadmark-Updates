@@ -1,0 +1,18 @@
+{
+  "engine/deep_separator.py": {
+    "before": "d351c1fe32efe73b650b79eed99e0a992023daac32b8473658e7d608c097a5db",
+    "after": "5baef3f0567e1c3023d937fa2965de27e220e52f9e743416926029a640d36a72",
+    "edits": [
+      [
+        52,
+        53,
+        "def separate(model,audio,*,sparse=False):\n"
+      ],
+      [
+        63,
+        65,
+        "    if sparse:\n        # Minimal number of static model tiles, evenly spaced. Retain at\n        # least 800 ms of shared waveform for independent permutation tests.\n        count=(n-WIDTH+51199)//51200+1\n        points=[round(i*(n-WIDTH)/(count-1)) for i in range(count)]\n    else:\n        points=list(range(0,n-WIDTH+1,40000))\n        if points[-1]!=n-WIDTH:points.append(n-WIDTH)\n"
+      ]
+    ]
+  }
+}
