@@ -1,8 +1,50 @@
 {
+  "desktop_check.py": {
+    "before": "9d84dc41da2db332263f1aab5f2fd423ebf5435d4157cfe097f9526e5b85ab0d",
+    "after": "5cefda9db8cd8638ae6d47f0afb8e99bf284d7004ae14bcd72d4b39cf9f0d1bf",
+    "edits": [
+      [
+        191,
+        192,
+        "    print(\"Threadmark 11.4 · Compare installed models\")\n"
+      ],
+      [
+        215,
+        216,
+        "    print(\"Threadmark 11.4 · Local speed check\")\n"
+      ]
+    ]
+  },
+  "engine/dominant_voice.py": {
+    "before": null,
+    "after": "33a208bf09eab1c401e5d58f4e454f8b91a9db7e1b36992ec4589016795de1a4",
+    "edits": [
+      [
+        0,
+        0,
+        "\"\"\"Consolidate a fragmented sustained identity using two acoustic models.\n\nOnly fully exclusive, independently verified ranges may be revised. The\noriginal speaker trajectory and all overlap evidence remain available to\nthe normal attribution passes. No voiceprint is saved or reused.\n\"\"\"\nfrom bisect import bisect_right\nfrom collections import Counter\nimport numpy as np\n\nRATE=16000\n\n\ndef _unit(v):\n    return v/max(1e-8,float(np.linalg.norm(v)))\n\n\ndef _coherent(first,second,tracks,weights):\n    \"\"\"Find one complete acoustic core in two unrelated embedding spaces.\"\"\"\n    n=len(first)\n    if n<7 or len(second)!=n:\n        return None\n    x=first@first.T;y=second@second.T\n    # Require independent neighbors, then complete-link rather than graph\n    # connectivity (which can merge different people through one clip).\n    from scipy.cluster.hierarchy import fcluster,linkage\n    from scipy.spatial.distance import squareform\n    distance=np.maximum(1-x,1-y)\n    np.fill_diagonal(distance,0.)\n    distance=np.clip((distance+distance.T)*.5,0,2)\n    groups=fcluster(linkage(squareform(distance,checks=False),method=\"complete\"),.65,criterion=\"distance\")\n    order=sorted(set(groups),key=lambda g:-float(weights[groups==g].sum()))\n    for g in order:\n        rows=np.flatnonzero(groups==g)\n        if len(rows)<max(6,int(np.ceil(.6*n))) or weights[rows].sum()<.62*weights.sum():\n            continue\n        counts=Counter(tracks[j] for j in rows)\n        if sum(v>=2 for v in counts.values())<2:\n            continue\n        if min(float(np.median(x[np.ix_(rows,rows)][np.triu_indices(len(rows),1)])),\n               float(np.median(y[np.ix_(rows,rows)][np.triu_indices(len(rows),1)])))<.50:\n            continue\n        good=[]\n        rivals=np.flatnonzero(groups!=g)\n        for j in rows:\n            other=rows[rows!=j]\n            a=float(first[j]@_unit(first[other].mean(0)))\n            b=float(second[j]@_unit(second[other].mean(0)))\n            if a<.58 or b<.50:\n                continue\n            # Each observation needs agreement from a different detector\n            # track, not only another excerpt from its original track.\n            cross=[i for i in other if tracks[i]!=tracks[j] and x[i,j]>=.42 and y[i,j]>=.40]\n            if len(cross)<2:\n                continue\n            # A strong rival that was excluded by one view makes this\n            # particular identification uncertain. Abstain at this row.\n            if len(rivals) and max(min(x[i,j],y[i,j]) for i in rivals)>=min(a,b)-.10:\n                continue\n            good.append(int(j))\n        if len(good)<max(5,int(np.ceil(.80*len(rows)))):\n            continue\n        if len(set(tracks[j] for j in good))<2:\n            continue\n        return good\n    return None\n\n\ndef propose(audio,turns,indices,vectors,model,cache):\n    \"\"\"Return verified clean ranges only in a weakly separated recording.\"\"\"\n    from recluster_speakers import cluster,means\n    from sklearn.metrics import silhouette_score\n    from speaker_turns import exclusive_regions\n    if (not 8<=len(indices)<=32 or len(vectors)!=len(indices)\n            or len({t[\"speaker\"] for t in turns})<2\n            or any(isinstance(t[\"speaker\"],tuple) for t in turns)\n            or not np.isfinite(vectors).all()):\n        return None\n    initial=cluster(vectors,None)\n    k=len(set(initial))\n    if k<2:\n        return None\n    score=float(silhouette_score(vectors,initial,metric=\"cosine\"))\n    centres=means(vectors,initial)\n    if score>.23 or float(np.max(centres@centres.T-np.eye(k)))<.65:\n        return None\n    regions=exclusive_regions(turns,len(audio))\n    selected=[]\n    for j,i in enumerate(indices):\n        longest=max(regions[i],key=lambda p:p[1]-p[0],default=(0,0))\n        a,b=longest\n        total=sum(y-x for x,y in regions[i])\n        if b-a<1.5*RATE or total<.55*RATE*(turns[i][\"end\"]-turns[i][\"start\"]):\n            continue\n        selected.append((j,int(i),a,b))\n    if len(selected)<7:\n        return None\n    from hybrid_voice import model_for\n    from refine_short_turns import embedding\n    import voice_runtime\n    other=voice_runtime.extractor(model_for(cache,None))\n    first=[];second=[];tracks=[];weights=[];sites=[]\n    for j,i,a,b in selected:\n        width=min(4*RATE,b-a);left=(a+b-width)//2\n        v=embedding(other,audio[left:left+width])\n        if v is None or not np.isfinite(v).all():\n            continue\n        first.append(vectors[j]);second.append(v);tracks.append(turns[i][\"speaker\"])\n        weights.append(min(5.,(b-a)/RATE));sites.append((a/RATE+.04,b/RATE-.04))\n    if len(first)<7:\n        return None\n    good=_coherent(np.stack(first),np.stack(second),tracks,np.asarray(weights))\n    if good is None:\n        return None\n    return dict(ranges=sorted(sites[j] for j in good),\n                anchors=len(good),nativeTracks=len(set(tracks[j] for j in good)),\n                silhouette=round(score,3))\n\n\ndef project(words,speakers,proposal):\n    \"\"\"Only clean words wholly inside verified ranges inherit one identity.\"\"\"\n    if not proposal:\n        return 0\n    from render_transcript import OVERLAP\n    ranges=proposal[\"ranges\"];starts=[a for a,b in ranges]\n    eligible=[]\n    vote=Counter()\n    for j,(w,name) in enumerate(zip(words,speakers)):\n        i=bisect_right(starts,w[\"start\"])-1\n        if (i<0 or w[\"end\"]>ranges[i][1]+.015 or w.get(\"overlap\")\n                or name==OVERLAP or w.get(\"inferred_voice\")\n                or w.get(\"probability\",0)<.35):\n            continue\n        eligible.append(j)\n        if name is not None:vote[name]+=max(.08,w[\"end\"]-w[\"start\"])\n    if len(vote)<2:\n        return 0\n    winner,support=vote.most_common(1)[0]\n    if support<2:\n        return 0\n    changed=0\n    for j in eligible:\n        if speakers[j]!=winner:\n            speakers[j]=winner\n            words[j][\"check_voice\"]=True\n            changed+=1\n    return changed\n"
+      ]
+    ]
+  },
   "engine/run.py": {
     "before": "c59b0b424c1d5d637fb2838f732ff2d7db5c114d467669eb253b740a6e1e001d",
-    "after": "9e832d4c74c6e153f94791fb07174f8568ba66932a8002cf64352ac27c589191",
+    "after": "4e35ddadb5d0b089564b1ac3b8d5845cb5896999e112ac5fe27c20605d857dc0",
     "edits": [
+      [
+        108,
+        108,
+        "    if labeler is label_turns and not count:\n        from speaker_count import choose\n        try:\n            estimate=choose(audio,turns,indices,vectors,voice)\n        except (RuntimeError,ValueError,OSError,MemoryError):\n            estimate=None\n        if estimate is not None:\n            count=estimate[\"estimated\"]\n            if profiles is not None:profiles[\"speakerCount\"]=estimate\n    if labeler is label_turns and not count and profiles is not None:\n        from dominant_voice import propose as dominant\n        try:\n            proposal=dominant(audio,turns,indices,vectors,voice,models.parent)\n        except (RuntimeError,ValueError,OSError,MemoryError):\n            proposal=None\n        if proposal is not None:profiles[\"dominantCore\"]=proposal\n"
+      ],
+      [
+        392,
+        392,
+        "        if profiles.get(\"dominantCore\"):\n            from dominant_voice import project\n            profiles[\"dominantCore\"][\"revised\"]=project(words,speakers,profiles[\"dominantCore\"])\n"
+      ],
+      [
+        421,
+        421,
+        "    if args.speakers != 1 and profiles.get(\"speakerCount\"):\n        result[\"evidence\"][\"speakerCount\"]=profiles[\"speakerCount\"]\n    if args.speakers != 1 and profiles.get(\"dominantCore\"):\n        result[\"evidence\"][\"dominantVoice\"]={k:v for k,v in profiles[\"dominantCore\"].items() if k!=\"ranges\"}\n"
+      ],
       [
         477,
         478,
@@ -12,6 +54,17 @@
         480,
         481,
         ""
+      ]
+    ]
+  },
+  "engine/speaker_count.py": {
+    "before": null,
+    "after": "a46fff4baef51ca0662bf0e26de13bb5aa4e2f3c7823327a1134b8fa0dfdf0b0",
+    "edits": [
+      [
+        0,
+        0,
+        "\"\"\"Validate a larger anonymous speaker count with independent acoustic anchors.\n\nThe native diarizer may put a sustained participant in one exclusive turn.\nSpectral silhouette alone rejects these singleton observations. A long\nanchor earns an identity only by reproducing it on disjoint source crops,\nagainst all competing voices, with a substantially better partition.\n\"\"\"\nfrom collections import defaultdict\nimport numpy as np\nfrom sklearn.metrics import silhouette_score\n\nRATE=16000\n\n\ndef _unit(x):\n    norm=float(np.linalg.norm(x))\n    return x/max(1e-8,norm)\n\n\ndef _independent_groups(turns,indices,vectors,groups,regions):\n    from recluster_speakers import means\n    n=len(set(groups))\n    centres=means(vectors,groups)\n    if float(np.max(centres@centres.T-np.eye(n)))>.48:\n        return None\n    owners=defaultdict(set)\n    singleton=[]\n    votes=0\n    for k in range(n):\n        members=np.flatnonzero(groups==k)\n        for row in members:\n            owners[turns[indices[row]][\"speaker\"]].add(k)\n        if sum(sum(b-a for a,b in regions[indices[j]]) for j in members)<5*RATE:\n            return None\n        if len(members)==1:\n            row=int(members[0]);i=indices[row]\n            span=max(regions[i],key=lambda p:p[1]-p[0],default=(0,0))\n            if span[1]-span[0]<6*RATE:\n                return None\n            # A substantial exclusive anchor must corroborate itself on\n            # two/three non-overlapping short excerpts; do not use words.\n            singleton.append((k,row,span))\n            continue\n        good=0\n        for row in members:\n            other=members[members!=row]\n            same=float(vectors[row]@_unit(vectors[other].mean(0)))\n            rival=float(np.max(np.delete(centres@vectors[row],k)))\n            if same>=.44 and same-rival>=.12:\n                good+=1\n        if good<max(2,int(np.ceil(.8*len(members)))):\n            return None\n        votes+=good\n    # Do not split a single native track just to increase the count.\n    # This narrow path requires agreement with independent temporal\n    # observations. Other within-track recovery is handled separately.\n    if any(len(v)>1 for v in owners.values()) or len(singleton)>2:\n        return None\n    return centres,singleton,votes\n\n\ndef _confirm(audio,engine,centres,k,row,span,vector):\n    from refine_short_turns import embedding\n    a,b=span\n    width=min(3*RATE,(b-a)//3)\n    if width<2*RATE:\n        return False\n    clips=[audio[a:a+width],audio[(a+b-width)//2:(a+b-width)//2+width],audio[b-width:b]]\n    rows=[embedding(engine,x) for x in clips]\n    if any(x is None or not np.isfinite(x).all() for x in rows):\n        return False\n    rows=np.stack(rows).astype(np.float32)\n    affinity=rows@rows.T\n    if float(np.min(affinity))<.43:\n        return False\n    scores=rows@centres.T\n    own=scores[:,k]\n    rivals=np.delete(scores,k,axis=1)\n    return (float(np.min(rows@vector))>=.50 and\n            float(np.min(own))>=.50 and\n            float(np.min(own-np.max(rivals,axis=1)))>=.16 and\n            float(np.max(rivals))<=.57)\n\n\ndef choose(audio,turns,indices,vectors,model):\n    \"\"\"Return a validated count or None. No hint is inferred from wording.\"\"\"\n    from recluster_speakers import cluster\n    from speaker_turns import exclusive_regions\n    if (not 7<=len(indices)<=128 or len(vectors)!=len(indices)\n            or len({t[\"speaker\"] for t in turns})<3\n            or any(isinstance(t[\"speaker\"],tuple) for t in turns)\n            or not np.isfinite(vectors).all()\n            or np.max(np.abs(np.linalg.norm(vectors,axis=1)-1))>.01):\n        return None\n    baseline=cluster(vectors,None)\n    original=len(set(baseline))\n    maximum=min(6,len({t[\"speaker\"] for t in turns}),len(indices)-1)\n    if not 2<=original<maximum:\n        return None\n    score=float(silhouette_score(vectors,baseline,metric=\"cosine\"))\n    regions=exclusive_regions(turns,len(audio))\n    candidates=[]\n    for k in range(original+1,maximum+1):\n        groups=cluster(vectors,k)\n        if len(set(groups))!=k:\n            continue\n        candidate=float(silhouette_score(vectors,groups,metric=\"cosine\"))\n        if candidate<max(.30,score+.025):\n            continue\n        proof=_independent_groups(turns,indices,vectors,groups,regions)\n        if proof is not None:\n            candidates.append((candidate,k,proof))\n    if not candidates:\n        return None\n    import voice_runtime\n    engine=None\n    for candidate,k,(centres,singletons,votes) in sorted(candidates,key=lambda item:(-item[0],item[1])):\n        if singletons:\n            if engine is None:engine=voice_runtime.extractor(model)\n            if not all(_confirm(audio,engine,centres,g,j,span,vectors[j])\n                       for g,j,span in singletons):\n                continue\n        return dict(estimated=k,previous=original,anchors=len(singletons),\n                    support=votes,quality=round(candidate,3),baseline=round(score,3))\n    return None\n"
       ]
     ]
   },
@@ -36,9 +89,20 @@
       ]
     ]
   },
+  "release.py": {
+    "before": "9b2442e7f89175918d312d93de53bab88583a5917574d42de1b729fbac78fc09",
+    "after": "a4e6415f6e563b0c46f003724f32c4637e8d60f58b754c9f8c8e35923f3333f7",
+    "edits": [
+      [
+        2,
+        3,
+        "VERSION = \"11.4\"\n"
+      ]
+    ]
+  },
   "web/app.js": {
     "before": "11601869af9d4ee167708913072982cb9b5a97465780b128e599edc69fdfd1f4",
-    "after": "05c8da0d4c6e0ccceca87646ad0a9b2b4bb12c98ac184abe4718be8cfd610c66",
+    "after": "efb5b1ae777d654c506f1cb678514758d17860441abd6d96f4809bca74c798fb",
     "edits": [
       [
         18,
@@ -59,6 +123,22 @@
         229,
         230,
         "          (language.value === \"it\" ? \"Italian stays in the original language. \" : \"Choose Turbo or Full. Speech stays in the original language. \") +\n"
+      ],
+      [
+        2209,
+        2210,
+        "          \"<span>Threadmark <span id=appVersion>11.4</span> · Windows<br>Projects are saved in \" +\n"
+      ]
+    ]
+  },
+  "web/index.html": {
+    "before": "7c0152a482d5ee358a4bbea6fca0ef5d4d8462979c19efe9a1a21a140f6e11e9",
+    "after": "cb676ead9efad3a97bd912151854329140d13704510ab46a6fadc51a3f70340b",
+    "edits": [
+      [
+        61,
+        62,
+        "            <span data-icon=\"hard-drive\"></span>On this device <small id=\"sidebarVersion\" aria-label=\"Installed version\">11.4</small><button\n"
       ]
     ]
   }
