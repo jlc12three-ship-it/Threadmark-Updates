@@ -1,0 +1,100 @@
+name: Preserve every sample and check coverage through each pause
+on:
+  push:
+    branches: [verify/threadmark-113-boundaries]
+permissions:
+  contents: read
+jobs:
+  meeting:
+    runs-on: windows-2022
+    timeout-minutes: 42
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download, verify and unpack Threadmark 11.2
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.2/Threadmark-11.2-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == 'c65c3c0118deac95fdd526a63f5539d86abd8cd5ebeeffe7a98912142b9efb3c'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Test a mixed-headset meeting clip on the same machine, aggregate metrics only
+        working-directory: baseline/App
+        shell: python
+        run: |
+          # AMI Meeting Corpus, Carletta et al. (2005), AMI Consortium / University of Edinburgh. https://groups.inf.ed.ac.uk/ami/ CC BY 4.0
+          # https://creativecommons.org/licenses/by/4.0/ . Temporary 3-minute crop only.
+          # Never upload speech or transcripts. Compare lexemes and timing by digest.
+          import sys, time, tempfile, shutil, wave, zipfile, urllib.request
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          sys.path.insert(0,'../../speech')
+          from measure import run,tokens
+          from fixtures import APP,DIR,models
+          from turbo113 import apply
+          meeting="ES2004a"
+          start,end=60,240
+          base="https://huggingface.co/datasets/ggfox00000/dia-AMICorpus-all/resolve/a249db53de253a3a0a864c93a51d613159dfec7c/"
+          def fetch(url,dest):
+              for delay in [0,5,10]:
+                  time.sleep(delay)
+                  try:
+                      with urllib.request.urlopen(url,timeout=85) as r, dest.open('wb') as f:
+                          assert r.geturl().startswith('https://')
+                          shutil.copyfileobj(r,f)
+                      return
+                  except OSError:
+                      if delay==10:raise
+          with tempfile.TemporaryDirectory() as tmp:
+              tmp=Path(tmp)
+              fetch(base+"amicorpus/"+meeting+"/audio/"+meeting+".Mix-Headset.wav",tmp/'m.wav')
+              with wave.open(str(tmp/'m.wav'),'rb') as src:
+                  assert src.getframerate()==16000 and src.getnchannels()==1 and src.getsampwidth()==2
+                  src.setpos(16000*start)
+                  data=src.readframes((end-start)*16000)
+                  assert len(data)==32000*(end-start)
+              with wave.open(str(DIR/'meeting.wav'),'wb') as dst:
+                  dst.setparams((1,2,16000,0,'NONE','not compressed'))
+                  dst.writeframes(data)
+              words=[]
+              for channel in "ABCD":
+                  dest=tmp/(channel+'.xml')
+                  fetch(base+"ami_public_manual_1.6.2/words/"+meeting+"."+channel+".words.xml",dest)
+                  assert dest.stat().st_size<8000000
+                  for word in ET.fromstring(dest.read_bytes()):
+                      if word.tag!='w' or not word.text or 'starttime' not in word.attrib:continue
+                      t=float(word.get('starttime'))
+                      if start<=t<end:words.append((t,word.text,channel))
+              words.sort(key=lambda w:w[0])
+              assert len(set(w[-1] for w in words))>=2 and len(words)>100
+              text=' '.join(w[1] for w in words)
+              (DIR/'meeting.txt').write_text(text,encoding='utf8')
+              print("TEST SET",meeting,start,end,"speakers",len(set(w[-1] for w in words)),"tokens",len(tokens(text)),flush=True)
+          apply(APP)
+          path=APP/'engine/transcription_overlap.py'
+          t=path.read_text(encoding='utf8')
+          models()
+          def measure(label):
+              doc,result=run(label,loc='meeting',flags=('--detail','efficient'))
+              print('STATS possible gaps',sum('Possible gap' in s['flags'] for s in doc['segments']),flush=True)
+          measure("11.3 candidate")
+          trial=21
+          i=t.index('def window_plan(')
+          j=t.index('def decode_windows(')
+          t=t[:i]+"def pause_plan(start, end, speech, floor):\n    while start < end:\n        stop = min(start + WINDOW, end)\n        following = start + STEP\n        if speech is not None and stop < end:\n            i=bisect_right(speech, stop, key=lambda pair:pair[1])-1\n            if i>=0:\n                a=speech[i][1]\n                b=speech[i+1][0] if i+1<len(speech) else end\n                cut = min(stop-.02, (a+b)/2)\n                if (cut-start>=floor and b<end and end-cut>=8\n                        and a+.25<=cut<=b-.25):\n                    stop=following=cut\n        if speech is None: inside=None\n        else:\n            first=bisect_right(speech,start,key=lambda p:p[1])\n            last=bisect_left(speech,stop,lo=first,key=lambda p:p[0])\n            inside=speech[first:last]\n        yield start,stop,inside\n        if stop>=end:break\n        start=following\n        if stop>following and end-start<7.5:start=end-17\n".replace("pause_plan(start, end, speech, floor)",f"window_plan(start, end, speech, floor={trial})")+'\n\n'+t[j:]
+          # A pause cut has no five second overlap. Require the efficient
+          # decoder to account for speech right to the unshared edge.
+          t=t.replace('last = stop if round(stop*SAMPLE_RATE) >= len(audio) else stop-OVERLAP/2','last = stop if (stop-start < WINDOW-.001 or round(stop*SAMPLE_RATE) >= len(audio)) else stop-OVERLAP/2')
+          assert 'last = stop if (stop-start < WINDOW-.001' in t
+          path.write_text(t,encoding='utf8')
+          measure("continuous pause boundaries")
