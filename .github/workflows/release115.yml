@@ -1,0 +1,135 @@
+name: Threadmark 11.5 Windows qualification
+on:
+  push:
+    branches: [verify/threadmark-11.5]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Verify and unpack Threadmark 11.4
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.4/Threadmark-11.4-Setup.exe',timeout=120) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='d60c73d92aaf20ed016dad2435d4f0a15eed26579bc72d36a454fc81a90fb65f'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Apply exact release overlay
+        working-directory: baseline/App
+        run: |
+          python -X utf8 ../../engine114/overlay.py
+          if ($LASTEXITCODE) { throw 'Overlay failed' }
+          node --check web/app.js
+          node --check web/studio.js
+          node --check web/matching.js
+      - name: Verify speech models and prepare browser sample recordings
+        working-directory: baseline/App
+        run: |
+          python -X utf8 -u ../../prior/speech/fixtures.py
+          if ($LASTEXITCODE) { throw 'Fixtures failed' }
+          python -X utf8 -c "import sys;sys.path.insert(0,'../../prior/speech');from fixtures import test_set;test_set('de_de',55,skip=19)"
+          runtime/python.exe -B -X utf8 -c "import sys;sys.path.insert(0,'../../engine114');from rapid_qa import ready;ready()"
+          if ($LASTEXITCODE) { throw 'Rapid provision failed' }
+      - name: Existing regression tests and new speaker anchor rules
+        working-directory: baseline/App
+        run: |
+          $env:THREADMARK_HOME="$env:RUNNER_TEMP\Threadmark QA"
+          $env:FFMPEG=(Resolve-Path runtime/site/imageio_ffmpeg/binaries/ffmpeg*.exe).Path
+          runtime/python.exe -B -X utf8 -m unittest discover -s engine -p 'test_*.py'
+          if ($LASTEXITCODE) { throw 'Engine suite failed' }
+          runtime/python.exe -B -X utf8 -u ../../engine114/speaker114_tests.py
+          if ($LASTEXITCODE) { throw 'Anchor tests failed' }
+          runtime/python.exe -B -X utf8 -u ../../engine114/qa115.py
+          if ($LASTEXITCODE) { throw 'Workspace tests failed' }
+          runtime/python.exe -B -X utf8 -u ../../prior/speech/test_download113.py
+          if ($LASTEXITCODE) { throw 'Download tests failed' }
+          runtime/python.exe -B -X utf8 -u ../../prior/speech/test_turbo113.py
+          if ($LASTEXITCODE) { throw 'Turbo tests failed' }
+          runtime/python.exe -B -X utf8 -u ../../engine114/native_tests.py
+          if ($LASTEXITCODE) { throw 'Native and compatibility tests failed' }
+          runtime/python.exe -B -X utf8 -m unittest test_pdf_export
+      - name: Check live Edge queue and individual rechecks for mixed languages
+        working-directory: baseline/App
+        run: |
+          python -m pip install --disable-pip-version-check -q playwright==1.56.0
+          python -X utf8 -u ../../engine114/browser115.py
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6d9f20e0a63548f0e5e946e8fce3f94467a304b1
+          path: channel
+          persist-credentials: false
+      - name: Verify and unpack Threadmark 11.4
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.4/Threadmark-11.4-Setup.exe',timeout=120) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='d60c73d92aaf20ed016dad2435d4f0a15eed26579bc72d36a454fc81a90fb65f'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Build and verify Windows installer and exact incremental delta
+        run: python -B -X utf8 -u engine114/build115.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Threadmark-11.5-tested
+          path: |
+            out/Threadmark-11.5-Setup.exe
+            out/Threadmark-11.5-Setup.exe.sha256
+            out/Threadmark-11.5-Update-from-11.4.zip
+            out/delta.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 4
+  policy:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        recording: [deep, languages, long, meeting]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Verify and unpack released setup
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.4/Threadmark-11.4-Setup.exe',timeout=120) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='d60c73d92aaf20ed016dad2435d4f0a15eed26579bc72d36a454fc81a90fb65f'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Apply candidate policy
+        working-directory: baseline/App
+        run: python -X utf8 ../../engine114/overlay.py
+      - name: Compare real timed recognition and word error on fresh checkpoints
+        working-directory: baseline/App
+        env:
+          QA_CASE: ${{ matrix.recording }}
+        run: |
+          if ($env:QA_CASE -eq "deep") { runtime/python.exe -B -X utf8 -u ../../engine114/deep_qa.py } elseif ($env:QA_CASE -eq "languages") { runtime/python.exe -B -X utf8 -u ../../engine114/extra_languages.py } else { runtime/python.exe -B -X utf8 -u ../../engine114/rapid_qa.py }
+          if ($LASTEXITCODE) { throw 'Native QA failed' }

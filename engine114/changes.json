@@ -22,24 +22,24 @@
     ]
   },
   "desktop_check.py": {
-    "before": "9d84dc41da2db332263f1aab5f2fd423ebf5435d4157cfe097f9526e5b85ab0d",
-    "after": "5cefda9db8cd8638ae6d47f0afb8e99bf284d7004ae14bcd72d4b39cf9f0d1bf",
+    "before": "5cefda9db8cd8638ae6d47f0afb8e99bf284d7004ae14bcd72d4b39cf9f0d1bf",
+    "after": "8d467625c3be40c38957fa621a0e6c9edd92ad8788a07ddb87ec418dc88a510b",
     "edits": [
       [
         191,
         192,
-        "    print(\"Threadmark 11.4 · Compare installed models\")\n"
+        "    print(\"Threadmark 11.5 · Compare installed models\")\n"
       ],
       [
         215,
         216,
-        "    print(\"Threadmark 11.4 · Local speed check\")\n"
+        "    print(\"Threadmark 11.5 · Local speed check\")\n"
       ]
     ]
   },
   "engine/checkpoints.py": {
     "before": "6398186fc16827546d25e6192b09cff513cd0649697f4735f956d22996e70eb2",
-    "after": "99197dd8d23f520266b40cf65376afff49357c99eaad3b70934012062eed81ef",
+    "after": "862e9b68f22b33b10803e74d5b0d064d54a48fe1182e989b02cd4728bb336dd2",
     "edits": [
       [
         77,
@@ -48,8 +48,23 @@
       ],
       [
         89,
-        90,
-        "        if code.name == \"transcription_overlap.py\" and decode.__name__ == \"decode_chunk\" and options.get(\"actual\") is None:\n"
+        92,
+        "        # Rapid has its own cache identity; the existing Whisper decoder\n        # settings and window boundaries are unchanged from 11.4.\n        legacy_digests = []\n        if code.name == \"transcription_overlap.py\" and decode.__name__ == \"decode_chunk\" and options.get(\"actual\") is None:\n            for legacy in (\"0708355ed033abe52d4f828d07096c9d70d4386dcb349b2179142c8e6e6003b0\", \"d27e1134faa9e2fdeae987f5d15370e1301446ef66e22413cbe82196e1ade626\"):\n                old_digest = fingerprint([params[0], legacy, *params[2:]])\n                keys.append(old_digest.digest())\n                legacy_digests.append(old_digest)\n"
+      ],
+      [
+        94,
+        95,
+        ""
+      ],
+      [
+        96,
+        97,
+        "            seam = json.dumps([a,b,spans],allow_nan=False).encode()\n            for item in [digest, *legacy_digests]:\n                item.update(seam)\n                item.update(adjacent if adjacent.c_contiguous else adjacent.tobytes())\n                keys.append(item.digest())\n"
+      ],
+      [
+        98,
+        99,
+        ""
       ]
     ]
   },
@@ -61,17 +76,6 @@
         0,
         0,
         "\"\"\"Optional deep 4-second MossFormer2 ONNX overlap-add adapter.\n\nPin the exact publicly documented conversion, no remote code, no persistence\nof separated speech. The heavily overlapping windows keep order through\nacoustic continuity, not voice names or transcript inference.\n\"\"\"\nfrom pathlib import Path\nimport numpy as np\nimport os,sys,threading\nRATE=16000\nWIDTH=64000\nPATH='mossformer2_ss_16k.onnx'\nURL='https://huggingface.co/mhavo/mossformer2-ss-16k-onnx/resolve/main/'+PATH\nHASH='54f956bd96736b6f8713d6d31599c31f12cfe591875768088cbe893193f7f1b6'\nSIZE=245120037\n\ndef load(path):\n    import sys\n    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/\"runtime\"/\"overlap\"))\n    import onnxruntime as ort\n    ort.disable_telemetry_events()\n    options=ort.SessionOptions()\n    options.intra_op_num_threads=max(1,min(4,os.cpu_count() or 1))\n    options.inter_op_num_threads=1\n    options.log_severity_level=3\n    model=ort.InferenceSession(str(path),sess_options=options,providers=['CPUExecutionProvider'])\n    assert len(model.get_inputs())==1 and len(model.get_outputs())==1\n    return model\n\ndef fit(mixture,signals):\n    # Orient and fit independent source gains while preserving the relative\n    # loudness supported by the actual mixture. Never amplify a near zero.\n    x=mixture.astype('f8')\n    y=signals.astype('f8')\n    scales=np.linalg.lstsq(y.T,x,rcond=1e-4)[0]\n    if not np.isfinite(scales).all() or np.any(np.abs(scales)>1e5):\n        raise ValueError(\"Cannot fit source gains\")\n    return y*scales[:,None]\n\ndef align(previous, current):\n    # The exact two output permutations, scored by normalised waveform\n    # agreement in the shared original audio. Avoid absolute track ordering.\n    p=previous-np.mean(previous,axis=1,keepdims=True)\n    c=current-np.mean(current,axis=1,keepdims=True)\n    norm=np.linalg.norm(p,axis=1)[:,None]*np.linalg.norm(c,axis=1)[None,:]\n    score=np.where(norm>1e-8,np.abs(p@c.T)/np.maximum(norm,1e-8),0)\n    same=score[0,0]+score[1,1]\n    swap=score[0,1]+score[1,0]\n    if max(same,swap)<.18 or abs(same-swap)<.10:\n        raise ValueError(\"Insufficient overlap continuity\")\n    return np.array([1,0]) if swap>same else np.array([0,1])\n\ndef separate(model,audio):\n    if not (RATE<=len(audio)<=12*RATE and np.isfinite(audio).all()):\n        raise ValueError(\"Invalid separation range\")\n    x=np.asarray(audio,dtype='f4')\n    n=len(x)\n    if n<=WIDTH:\n        left=(WIDTH-n)//2\n        clip=np.pad(x,(left,WIDTH-n-left))\n        raw=np.asarray(model.run(None,{model.get_inputs()[0].name:clip[None,:]})[0])\n        raw=raw.reshape(2,WIDTH)\n        return fit(clip,raw)[:,left:left+n].astype('f4')\n    points=list(range(0,n-WIDTH+1,40000))\n    if points[-1]!=n-WIDTH:points.append(n-WIDTH)\n    acc=np.zeros((2,n),dtype='f8');weight=np.zeros(n)\n    prev=None\n    end=0\n    for j,start in enumerate(points):\n        clip=x[start:start+WIDTH]\n        raw=np.asarray(model.run(None,{model.get_inputs()[0].name:clip[None,:]})[0]).reshape(2,WIDTH)\n        if not np.isfinite(raw).all():raise ValueError(\"Invalid model signal\")\n        out=fit(clip,raw)\n        if prev is not None:\n            shared=end-start\n            order=align(prev[:,-shared:],out[:,:shared])\n            out=out[order]\n        # Weighted crossfades through all common support, with an exact\n        # endpoint for the first and last excerpt. No track length change.\n        win=np.ones(WIDTH)\n        if prev is not None:win[:shared]=np.linspace(.01,1.,shared)\n        next_start=points[j+1] if j+1<len(points) else n\n        if next_start<start+WIDTH:\n            overlap=start+WIDTH-next_start\n            win[-overlap:]*=np.linspace(1.,.01,overlap)\n        acc[:,start:start+WIDTH]+=out*win\n        weight[start:start+WIDTH]+=win\n        prev=out;end=start+WIDTH\n    return (acc/np.maximum(weight,1e-8)).astype('f4')\n\n\n\ndef parent_guard(pid):\n    \"\"\"Close an isolated native worker if its controlling review disappears.\"\"\"\n    if os.name!=\"nt\":return\n    import ctypes\n    dll=ctypes.WinDLL(\"kernel32\",use_last_error=True)\n    dll.OpenProcess.argtypes=(ctypes.c_uint32,ctypes.c_int,ctypes.c_uint32)\n    dll.OpenProcess.restype=ctypes.c_void_p\n    dll.WaitForSingleObject.argtypes=(ctypes.c_void_p,ctypes.c_uint32)\n    dll.WaitForSingleObject.restype=ctypes.c_uint32\n    handle=dll.OpenProcess(0x00100000,0,pid)\n    if not handle:raise OSError(\"Review controller unavailable\")\n    def monitor():\n        if dll.WaitForSingleObject(handle,0xffffffff)==0:os._exit(3)\n    threading.Thread(target=monitor,daemon=True).start()\n\nif __name__==\"__main__\":\n    from model_cache import installed\n    cache=Path(sys.argv[1])\n    n=int(sys.argv[2]);parent_guard(int(sys.argv[3]))\n    if not RATE<=n<=12*RATE:sys.exit(2)\n    audio=np.frombuffer(sys.stdin.buffer.read(4*n+4),dtype='<f4')\n    if len(audio)!=n or not np.isfinite(audio).all():sys.exit(2)\n    folder=installed(cache,\"deep-separator\")\n    if folder is None:sys.exit(3)\n    result=separate(load(folder/PATH),audio)\n    if result.shape!=(2,n) or not np.isfinite(result).all():sys.exit(3)\n    sys.stdout.buffer.write(result.astype('<f4',copy=False).tobytes())\n"
-      ]
-    ]
-  },
-  "engine/dominant_voice.py": {
-    "before": null,
-    "after": "33a208bf09eab1c401e5d58f4e454f8b91a9db7e1b36992ec4589016795de1a4",
-    "edits": [
-      [
-        0,
-        0,
-        "\"\"\"Consolidate a fragmented sustained identity using two acoustic models.\n\nOnly fully exclusive, independently verified ranges may be revised. The\noriginal speaker trajectory and all overlap evidence remain available to\nthe normal attribution passes. No voiceprint is saved or reused.\n\"\"\"\nfrom bisect import bisect_right\nfrom collections import Counter\nimport numpy as np\n\nRATE=16000\n\n\ndef _unit(v):\n    return v/max(1e-8,float(np.linalg.norm(v)))\n\n\ndef _coherent(first,second,tracks,weights):\n    \"\"\"Find one complete acoustic core in two unrelated embedding spaces.\"\"\"\n    n=len(first)\n    if n<7 or len(second)!=n:\n        return None\n    x=first@first.T;y=second@second.T\n    # Require independent neighbors, then complete-link rather than graph\n    # connectivity (which can merge different people through one clip).\n    from scipy.cluster.hierarchy import fcluster,linkage\n    from scipy.spatial.distance import squareform\n    distance=np.maximum(1-x,1-y)\n    np.fill_diagonal(distance,0.)\n    distance=np.clip((distance+distance.T)*.5,0,2)\n    groups=fcluster(linkage(squareform(distance,checks=False),method=\"complete\"),.65,criterion=\"distance\")\n    order=sorted(set(groups),key=lambda g:-float(weights[groups==g].sum()))\n    for g in order:\n        rows=np.flatnonzero(groups==g)\n        if len(rows)<max(6,int(np.ceil(.6*n))) or weights[rows].sum()<.62*weights.sum():\n            continue\n        counts=Counter(tracks[j] for j in rows)\n        if sum(v>=2 for v in counts.values())<2:\n            continue\n        if min(float(np.median(x[np.ix_(rows,rows)][np.triu_indices(len(rows),1)])),\n               float(np.median(y[np.ix_(rows,rows)][np.triu_indices(len(rows),1)])))<.50:\n            continue\n        good=[]\n        rivals=np.flatnonzero(groups!=g)\n        for j in rows:\n            other=rows[rows!=j]\n            a=float(first[j]@_unit(first[other].mean(0)))\n            b=float(second[j]@_unit(second[other].mean(0)))\n            if a<.58 or b<.50:\n                continue\n            # Each observation needs agreement from a different detector\n            # track, not only another excerpt from its original track.\n            cross=[i for i in other if tracks[i]!=tracks[j] and x[i,j]>=.42 and y[i,j]>=.40]\n            if len(cross)<2:\n                continue\n            # A strong rival that was excluded by one view makes this\n            # particular identification uncertain. Abstain at this row.\n            if len(rivals) and max(min(x[i,j],y[i,j]) for i in rivals)>=min(a,b)-.10:\n                continue\n            good.append(int(j))\n        if len(good)<max(5,int(np.ceil(.80*len(rows)))):\n            continue\n        if len(set(tracks[j] for j in good))<2:\n            continue\n        return good\n    return None\n\n\ndef propose(audio,turns,indices,vectors,model,cache):\n    \"\"\"Return verified clean ranges only in a weakly separated recording.\"\"\"\n    from recluster_speakers import cluster,means\n    from sklearn.metrics import silhouette_score\n    from speaker_turns import exclusive_regions\n    if (not 8<=len(indices)<=32 or len(vectors)!=len(indices)\n            or len({t[\"speaker\"] for t in turns})<2\n            or any(isinstance(t[\"speaker\"],tuple) for t in turns)\n            or not np.isfinite(vectors).all()):\n        return None\n    initial=cluster(vectors,None)\n    k=len(set(initial))\n    if k<2:\n        return None\n    score=float(silhouette_score(vectors,initial,metric=\"cosine\"))\n    centres=means(vectors,initial)\n    if score>.23 or float(np.max(centres@centres.T-np.eye(k)))<.65:\n        return None\n    regions=exclusive_regions(turns,len(audio))\n    selected=[]\n    for j,i in enumerate(indices):\n        longest=max(regions[i],key=lambda p:p[1]-p[0],default=(0,0))\n        a,b=longest\n        total=sum(y-x for x,y in regions[i])\n        if b-a<1.5*RATE or total<.55*RATE*(turns[i][\"end\"]-turns[i][\"start\"]):\n            continue\n        selected.append((j,int(i),a,b))\n    if len(selected)<7:\n        return None\n    from hybrid_voice import model_for\n    from refine_short_turns import embedding\n    import voice_runtime\n    other=voice_runtime.extractor(model_for(cache,None))\n    first=[];second=[];tracks=[];weights=[];sites=[]\n    for j,i,a,b in selected:\n        width=min(4*RATE,b-a);left=(a+b-width)//2\n        v=embedding(other,audio[left:left+width])\n        if v is None or not np.isfinite(v).all():\n            continue\n        first.append(vectors[j]);second.append(v);tracks.append(turns[i][\"speaker\"])\n        weights.append(min(5.,(b-a)/RATE));sites.append((a/RATE+.04,b/RATE-.04))\n    if len(first)<7:\n        return None\n    good=_coherent(np.stack(first),np.stack(second),tracks,np.asarray(weights))\n    if good is None:\n        return None\n    return dict(ranges=sorted(sites[j] for j in good),\n                anchors=len(good),nativeTracks=len(set(tracks[j] for j in good)),\n                silhouette=round(score,3))\n\n\ndef project(words,speakers,proposal):\n    \"\"\"Only clean words wholly inside verified ranges inherit one identity.\"\"\"\n    if not proposal:\n        return 0\n    from render_transcript import OVERLAP\n    ranges=proposal[\"ranges\"];starts=[a for a,b in ranges]\n    eligible=[]\n    vote=Counter()\n    for j,(w,name) in enumerate(zip(words,speakers)):\n        i=bisect_right(starts,w[\"start\"])-1\n        if (i<0 or w[\"end\"]>ranges[i][1]+.015 or w.get(\"overlap\")\n                or name==OVERLAP or w.get(\"inferred_voice\")\n                or w.get(\"probability\",0)<.35):\n            continue\n        eligible.append(j)\n        if name is not None:vote[name]+=max(.08,w[\"end\"]-w[\"start\"])\n    if len(vote)<2:\n        return 0\n    winner,support=vote.most_common(1)[0]\n    if support<2:\n        return 0\n    changed=0\n    for j in eligible:\n        if speakers[j]!=winner:\n            speakers[j]=winner\n            words[j][\"check_voice\"]=True\n            changed+=1\n    return changed\n"
       ]
     ]
   },
@@ -189,74 +193,38 @@
     ]
   },
   "engine/run.py": {
-    "before": "c59b0b424c1d5d637fb2838f732ff2d7db5c114d467669eb253b740a6e1e001d",
+    "before": "4e35ddadb5d0b089564b1ac3b8d5845cb5896999e112ac5fe27c20605d857dc0",
     "after": "a6a8942b62ff20a9dc9764792d4b18ed37dc4d86963e7ef88f36914f867aa71a",
     "edits": [
       [
-        108,
-        108,
-        "    if labeler is label_turns and not count:\n        from speaker_count import choose\n        try:\n            estimate=choose(audio,turns,indices,vectors,voice)\n        except (RuntimeError,ValueError,OSError,MemoryError):\n            estimate=None\n        if estimate is not None:\n            count=estimate[\"estimated\"]\n            if profiles is not None:profiles[\"speakerCount\"]=estimate\n    if labeler is label_turns and not count and profiles is not None:\n        from dominant_voice import propose as dominant\n        try:\n            proposal=dominant(audio,turns,indices,vectors,voice,models.parent)\n        except (RuntimeError,ValueError,OSError,MemoryError):\n            proposal=None\n        if proposal is not None:profiles[\"dominantCore\"]=proposal\n"
-      ],
-      [
-        340,
-        340,
+        356,
+        356,
         "        rapid_stats={k:getattr(model,k,0) for k in (\"native_windows\",\"alignment_retries\",\"fallback_windows\",\"gap_checks\")} if args.model==\"rapid\" else {}\n"
       ],
       [
-        392,
-        392,
-        "        if profiles.get(\"dominantCore\"):\n            from dominant_voice import project\n            profiles[\"dominantCore\"][\"revised\"]=project(words,speakers,profiles[\"dominantCore\"])\n"
-      ],
-      [
-        421,
-        421,
-        "    if args.speakers != 1 and profiles.get(\"speakerCount\"):\n        result[\"evidence\"][\"speakerCount\"]=profiles[\"speakerCount\"]\n    if args.speakers != 1 and profiles.get(\"dominantCore\"):\n        result[\"evidence\"][\"dominantVoice\"]={k:v for k,v in profiles[\"dominantCore\"].items() if k!=\"ranges\"}\n"
-      ],
-      [
-        424,
-        425,
+        447,
+        448,
         "        \"parallel\": concurrent, \"parallelCheck\": verified is not None, \"threads\": THREADS, \"reusedEncodes\": reused, \"confirmedJoins\": confirmed, **rapid_stats,\n"
       ],
       [
-        475,
-        476,
+        498,
+        499,
         "    parser.add_argument(\"--model\", required=True, choices=[\"base.en\", \"small.en\", \"small\", \"turbo\", \"large-v3\", \"turbo-int8\", \"large-v3-int8\", \"rapid\"])\n"
       ],
       [
-        477,
-        478,
-        "    from speech_language import LANGUAGES, configure\n    parser.add_argument(\"--language\", choices=tuple(LANGUAGES), default=\"en\")\n"
-      ],
-      [
-        480,
-        481,
-        ""
-      ],
-      [
-        496,
-        496,
+        519,
+        519,
         "        if args.model==\"rapid\":result[\"evidence\"][\"recognitionLanguage\"]=\"automatic\"\n"
       ]
     ]
   },
-  "engine/speaker_count.py": {
-    "before": null,
-    "after": "a46fff4baef51ca0662bf0e26de13bb5aa4e2f3c7823327a1134b8fa0dfdf0b0",
-    "edits": [
-      [
-        0,
-        0,
-        "\"\"\"Validate a larger anonymous speaker count with independent acoustic anchors.\n\nThe native diarizer may put a sustained participant in one exclusive turn.\nSpectral silhouette alone rejects these singleton observations. A long\nanchor earns an identity only by reproducing it on disjoint source crops,\nagainst all competing voices, with a substantially better partition.\n\"\"\"\nfrom collections import defaultdict\nimport numpy as np\nfrom sklearn.metrics import silhouette_score\n\nRATE=16000\n\n\ndef _unit(x):\n    norm=float(np.linalg.norm(x))\n    return x/max(1e-8,norm)\n\n\ndef _independent_groups(turns,indices,vectors,groups,regions):\n    from recluster_speakers import means\n    n=len(set(groups))\n    centres=means(vectors,groups)\n    if float(np.max(centres@centres.T-np.eye(n)))>.48:\n        return None\n    owners=defaultdict(set)\n    singleton=[]\n    votes=0\n    for k in range(n):\n        members=np.flatnonzero(groups==k)\n        for row in members:\n            owners[turns[indices[row]][\"speaker\"]].add(k)\n        if sum(sum(b-a for a,b in regions[indices[j]]) for j in members)<5*RATE:\n            return None\n        if len(members)==1:\n            row=int(members[0]);i=indices[row]\n            span=max(regions[i],key=lambda p:p[1]-p[0],default=(0,0))\n            if span[1]-span[0]<6*RATE:\n                return None\n            # A substantial exclusive anchor must corroborate itself on\n            # two/three non-overlapping short excerpts; do not use words.\n            singleton.append((k,row,span))\n            continue\n        good=0\n        for row in members:\n            other=members[members!=row]\n            same=float(vectors[row]@_unit(vectors[other].mean(0)))\n            rival=float(np.max(np.delete(centres@vectors[row],k)))\n            if same>=.44 and same-rival>=.12:\n                good+=1\n        if good<max(2,int(np.ceil(.8*len(members)))):\n            return None\n        votes+=good\n    # Do not split a single native track just to increase the count.\n    # This narrow path requires agreement with independent temporal\n    # observations. Other within-track recovery is handled separately.\n    if any(len(v)>1 for v in owners.values()) or len(singleton)>2:\n        return None\n    return centres,singleton,votes\n\n\ndef _confirm(audio,engine,centres,k,row,span,vector):\n    from refine_short_turns import embedding\n    a,b=span\n    width=min(3*RATE,(b-a)//3)\n    if width<2*RATE:\n        return False\n    clips=[audio[a:a+width],audio[(a+b-width)//2:(a+b-width)//2+width],audio[b-width:b]]\n    rows=[embedding(engine,x) for x in clips]\n    if any(x is None or not np.isfinite(x).all() for x in rows):\n        return False\n    rows=np.stack(rows).astype(np.float32)\n    affinity=rows@rows.T\n    if float(np.min(affinity))<.43:\n        return False\n    scores=rows@centres.T\n    own=scores[:,k]\n    rivals=np.delete(scores,k,axis=1)\n    return (float(np.min(rows@vector))>=.50 and\n            float(np.min(own))>=.50 and\n            float(np.min(own-np.max(rivals,axis=1)))>=.16 and\n            float(np.max(rivals))<=.57)\n\n\ndef choose(audio,turns,indices,vectors,model):\n    \"\"\"Return a validated count or None. No hint is inferred from wording.\"\"\"\n    from recluster_speakers import cluster\n    from speaker_turns import exclusive_regions\n    if (not 7<=len(indices)<=128 or len(vectors)!=len(indices)\n            or len({t[\"speaker\"] for t in turns})<3\n            or any(isinstance(t[\"speaker\"],tuple) for t in turns)\n            or not np.isfinite(vectors).all()\n            or np.max(np.abs(np.linalg.norm(vectors,axis=1)-1))>.01):\n        return None\n    baseline=cluster(vectors,None)\n    original=len(set(baseline))\n    maximum=min(6,len({t[\"speaker\"] for t in turns}),len(indices)-1)\n    if not 2<=original<maximum:\n        return None\n    score=float(silhouette_score(vectors,baseline,metric=\"cosine\"))\n    regions=exclusive_regions(turns,len(audio))\n    candidates=[]\n    for k in range(original+1,maximum+1):\n        groups=cluster(vectors,k)\n        if len(set(groups))!=k:\n            continue\n        candidate=float(silhouette_score(vectors,groups,metric=\"cosine\"))\n        if candidate<max(.30,score+.025):\n            continue\n        proof=_independent_groups(turns,indices,vectors,groups,regions)\n        if proof is not None:\n            candidates.append((candidate,k,proof))\n    if not candidates:\n        return None\n    import voice_runtime\n    engine=None\n    for candidate,k,(centres,singletons,votes) in sorted(candidates,key=lambda item:(-item[0],item[1])):\n        if singletons:\n            if engine is None:engine=voice_runtime.extractor(model)\n            if not all(_confirm(audio,engine,centres,g,j,span,vectors[j])\n                       for g,j,span in singletons):\n                continue\n        return dict(estimated=k,previous=original,anchors=len(singletons),\n                    support=votes,quality=round(candidate,3),baseline=round(score,3))\n    return None\n"
-      ]
-    ]
-  },
   "engine/speech_language.py": {
-    "before": "13b1dc668268b550c70734d33e9fa3a7a35f0c230ac162be41156eb1fb80d01f",
+    "before": "44198d8e5e08092dbbd9afc0107f8584c1da6efa9c8f99b060f93f663ebc7611",
     "after": "7ce72cbda17af7f7ad859cf9e32ffe7f44214a9eebd39928376259ab32f1977b",
     "edits": [
       [
         0,
-        33,
+        44,
         "\"\"\"One explicit source language for a recording and its independent rechecks.\"\"\"\nimport os\n\nLANGUAGES = {\n    \"en\": \"English\", \"it\": \"Italiano\", \"sk\": \"Slovenčina\",\n    \"es\": \"Español\", \"fr\": \"Français\", \"de\": \"Deutsch\", \"pt\": \"Português\",\n    \"pl\": \"Polski\", \"cs\": \"Čeština\", \"nl\": \"Nederlands\",\n}\n# Small Multilingual remains supported for the previously qualified Italian\n# path. New languages use the larger multilingual model by default.\nSMALL_LANGUAGES = frozenset({\"en\", \"it\"})\nMULTILINGUAL = frozenset({\"small\", \"turbo\", \"turbo-int8\", \"large-v3\", \"large-v3-int8\", \"rapid\"})\nSHORT = {\n    \"pl\": \"tak nie dobrze jasne prawda dokładnie dzięki dziękuję rozumiem czekaj wystarczy co kto kiedy dlaczego gdzie nigdy no chyba już też aha hm hmm okej\",\n    \"cs\": \"ano jo ne dobře jasně pravda přesně děkuji díky rozumím počkej dost co kdo kdy proč kde nikdy taky taky už aha hm hmm okej\",\n    \"nl\": \"ja nee goed zeker precies klopt bedankt dankjewel begrijp wacht genoeg wat wie wanneer waarom waar nooit ook toch al hoor eh ah hm oké ok\",\n    \"it\": \"sì si no certo vero ok okay bene esatto grazie già giusto davvero capito aspetta basta come cosa chi quando perché dove mai non anche eh ah oh mh mm va ecco ciao salve\",\n    \"es\": \"sí si no claro vale verdad bien exacto gracias correcto entiendo cierto espera basta qué que quién quien cuándo cuando porqué porqué dónde donde nunca tampoco eh ah oh mh mm hola\",\n    \"fr\": \"oui non si bien vrai exact merci vraiment compris attends assez quoi qui quand pourquoi où jamais pas aussi hein eh ah oh mh mm salut\",\n    \"de\": \"ja nein klar genau stimmt danke richtig wirklich verstanden warte genug was wer wann warum wo nie nicht doch auch äh ah oh hm mm hallo\",\n    \"pt\": \"sim não nao claro certo bem exato obrigado obrigada verdade mesmo entendi espera chega quê que quem quando porquê porque onde nunca também né eh ah oh hm mm olá\",\n    \"sk\": \"áno hej nie jasné pravda dobre určite iste správne vďaka ďakujem rozumiem presne naozaj čo kto kedy prečo ako kde počkaj stačí nikdy už však no tak aha ach ok hmm hm ahoj\",\n}\n\n\ndef validate(language, model):\n    if not isinstance(language, str) or language not in LANGUAGES:\n        raise ValueError(\"Choose a supported source language for this recording.\")\n    if language != \"en\" and (model not in MULTILINGUAL or\n                              (model == \"small\" and language not in SMALL_LANGUAGES)):\n        name = LANGUAGES[language]\n        small = \"Small Multilingual, \" if language in SMALL_LANGUAGES else \"\"\n        raise ValueError(f\"For {name} choose {small}Turbo, Full (including Compact models) or Rapid.\")\n    return language\n\n\ndef current():\n    return os.getenv(\"THREADMARK_LANGUAGE\", \"en\")\n\n\ndef configure(language, model):\n    # One worker per recording. A recheck runs in its own fresh worker.\n    os.environ[\"THREADMARK_LANGUAGE\"] = validate(language, model)\n\n\ndef replies(english):\n    language = current()\n    return english if language == \"en\" else set(SHORT[language].split())\n"
       ]
     ]
@@ -292,82 +260,56 @@
       ]
     ]
   },
-  "formats.py": {
-    "before": "07565e9aadeab3ae9900dcc1ca0e468c46e3ac866b37ca23bb3c0c376ba9968a",
-    "after": "c886a5ad9379fb52b64d454af1d0b077f78863fe7c214f3c23468b349a98c25f",
-    "edits": [
-      [
-        166,
-        166,
-        "    from engine.speech_language import LANGUAGES as supported_languages\n"
-      ],
-      [
-        169,
-        170,
-        "        **({\"language\": raw[\"language\"]} if isinstance(raw.get(\"language\"), str) and raw[\"language\"] in supported_languages else {}),\n"
-      ]
-    ]
-  },
   "release.py": {
-    "before": "9b2442e7f89175918d312d93de53bab88583a5917574d42de1b729fbac78fc09",
-    "after": "a4e6415f6e563b0c46f003724f32c4637e8d60f58b754c9f8c8e35923f3333f7",
+    "before": "a4e6415f6e563b0c46f003724f32c4637e8d60f58b754c9f8c8e35923f3333f7",
+    "after": "ef9882f4f0176f1765089f639cd7b931dac2fac696252b84680c6c35d4e68b39",
     "edits": [
       [
         2,
         3,
-        "VERSION = \"11.4\"\n"
+        "VERSION = \"11.5\"\n"
       ]
     ]
   },
   "web/app.js": {
-    "before": "11601869af9d4ee167708913072982cb9b5a97465780b128e599edc69fdfd1f4",
-    "after": "7337f8a803145f024f54cf7f788c2a7fd1e8f1e5e5fb5daae364745d29194131",
+    "before": "efb5b1ae777d654c506f1cb678514758d17860441abd6d96f4809bca74c798fb",
+    "after": "b0d8d2c2e2495454566a2b79c46db8e03185426815d5570f94dd9b02f79c0fc8",
     "edits": [
       [
-        18,
-        19,
-        "    (!id.endsWith(\".en\") && !(![\"en\", \"it\"].includes(language) && id === \"small\"));\n"
+        24,
+        24,
+        "  pl: \"Polish · Polski\", cs: \"Czech · Čeština\", nl: \"Dutch · Nederlands\",\n"
       ],
       [
-        20,
-        22,
-        "const speechLanguages = {\n  en: \"English\", it: \"Italian · Italiano\", sk: \"Slovak · Slovenčina\",\n  es: \"Spanish · Español\", fr: \"French · Français\",\n  de: \"German · Deutsch\", pt: \"Portuguese · Português\",\n  pl: \"Polish · Polski\", cs: \"Czech · Čeština\", nl: \"Dutch · Nederlands\",\n};\nconst modelNames = { \"base.en\": \"Base English\", \"small.en\": \"Small English\", small: \"Small Multilingual\", turbo: \"Large V3 Turbo\", rapid: \"Rapid · CPU (Experimental)\", \"large-v3\": \"Large V3 · Full\", \"turbo-int8\": \"Large V3 Turbo · Compact\", \"large-v3-int8\": \"Large V3 Full · Compact\" };\n"
+        25,
+        26,
+        "const modelNames = { \"base.en\": \"Base English\", \"small.en\": \"Small English\", small: \"Small Multilingual\", turbo: \"Large V3 Turbo\", rapid: \"Rapid · CPU (Experimental)\", \"large-v3\": \"Large V3 · Full\", \"turbo-int8\": \"Large V3 Turbo · Compact\", \"large-v3-int8\": \"Large V3 Full · Compact\" };\n"
       ],
       [
-        225,
-        226,
-        "      if (english && !hint.hidden) hint.textContent = \"Small Multilingual is a lighter option for English and Italian. Use Turbo for the other supported languages.\";\n"
-      ],
-      [
-        229,
-        230,
-        "          (language.value === \"it\" ? \"Italian stays in the original language. \" : \"Choose Turbo or Full. Speech stays in the original language. \") +\n"
-      ],
-      [
-        231,
-        231,
+        235,
+        235,
         "      }\n      if (recogniser.value === \"rapid\") {\n        hint.hidden = false;\n        hint.textContent = \"Rapid detects the spoken language locally. Your language selection is used for review and an installed Turbo fallback. First use downloads 488 MB; no audio leaves this device.\";\n        detail.hidden = true;\n        advice.hidden = false;\n        advice.textContent = \"Experimental CPU engine. Use Turbo for critical or difficult recordings.\";\n        return;\n"
       ],
       [
-        1319,
-        1320,
+        1323,
+        1324,
         "  const sizes = { \"base.en\": \"148 MB\", \"small.en\": \"486 MB\", small: \"486 MB\", turbo: \"1.62 GB\", rapid: \"488 MB\", \"large-v3\": \"3.09 GB\", \"turbo-int8\": \"823 MB\", \"large-v3-int8\": \"1.56 GB\" };\n"
       ],
       [
-        2209,
-        2210,
-        "          \"<span>Threadmark <span id=appVersion>11.4</span> · Windows<br>Projects are saved in \" +\n"
+        2213,
+        2214,
+        "          \"<span>Threadmark <span id=appVersion>11.5</span> · Windows<br>Projects are saved in \" +\n"
       ]
     ]
   },
   "web/index.html": {
-    "before": "7c0152a482d5ee358a4bbea6fca0ef5d4d8462979c19efe9a1a21a140f6e11e9",
-    "after": "cb676ead9efad3a97bd912151854329140d13704510ab46a6fadc51a3f70340b",
+    "before": "cb676ead9efad3a97bd912151854329140d13704510ab46a6fadc51a3f70340b",
+    "after": "85d88355af031301e063ab7864259cdc88c99d127ae7befbe9aeda1671103c3b",
     "edits": [
       [
         61,
         62,
-        "            <span data-icon=\"hard-drive\"></span>On this device <small id=\"sidebarVersion\" aria-label=\"Installed version\">11.4</small><button\n"
+        "            <span data-icon=\"hard-drive\"></span>On this device <small id=\"sidebarVersion\" aria-label=\"Installed version\">11.5</small><button\n"
       ]
     ]
   },
