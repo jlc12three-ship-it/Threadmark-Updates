@@ -1,0 +1,29 @@
+{
+  "engine/speech_language.py": {
+    "before": "7ce72cbda17af7f7ad859cf9e32ffe7f44214a9eebd39928376259ab32f1977b",
+    "after": "2026f52acb68260714afed35f5bad594954db1cb4a524dd1ff56d5d146f9790a",
+    "edits": [
+      [
+        7,
+        7,
+        "    \"ro\": \"Română\", \"hu\": \"Magyar\", \"sv\": \"Svenska\",\n"
+      ],
+      [
+        13,
+        13,
+        "    \"ro\": \"da nu bine sigur exact mulțumesc înțeleg așteaptă ajunge ce cine când de ce cum unde niciodată mereu poate deja aha hm hmm salut\",\n    \"hu\": \"igen nem jó rendben persze pontosan köszönöm értem várj elég mi ki mikor miért hogyan hol soha mindig talán már aha hm üdv\",\n    \"sv\": \"ja nej bra okej visst precis tack förstår vänta räcker vad vem när varför hur var aldrig alltid kanske redan aha hm hej\",\n"
+      ]
+    ]
+  },
+  "web/app.js": {
+    "before": "b0d8d2c2e2495454566a2b79c46db8e03185426815d5570f94dd9b02f79c0fc8",
+    "after": "561ac7e2e3d6bf91d63b352bd0bd114018f932ad41493e8cc8a85350deba51d0",
+    "edits": [
+      [
+        25,
+        25,
+        "  ro: \"Romanian · Română\", hu: \"Hungarian · Magyar\", sv: \"Swedish · Svenska\",\n"
+      ]
+    ]
+  }
+}
