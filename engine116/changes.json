@@ -1,0 +1,155 @@
+{
+  "engine/channels.py": {
+    "before": "4f4035d80a1b6abce50939abf1b8fa62dae7b4ee264120c1b490028bf3085dfa",
+    "after": "687d10f6d6ba3da8fc99b685e18fbdbd94f2b48a335bbb69bcf2ac2ee1b2a137",
+    "edits": [
+      [
+        15,
+        16,
+        "from transcription_overlap import SAMPLE_RATE, decode_windows, track_audio,pause_plan\n"
+      ],
+      [
+        105,
+        108,
+        "    native=getattr(model,\"native_rapid\",False) is True\n    schedule=pause_plan(audio,first,last,speech,voice) if native else None\n    timer = DecoderClock(first,last,speech,native=native,activity=voice,schedule=schedule)\n    for entry in decode_windows(audio,model,first,last,speech,side=side,activity=voice,schedule=schedule):\n"
+      ]
+    ]
+  },
+  "engine/checkpoints.py": {
+    "before": "862e9b68f22b33b10803e74d5b0d064d54a48fe1182e989b02cd4728bb336dd2",
+    "after": "1ad70baf3dffe5f5ade13368e19160725dda696d0447c4f8a427080281ddb685",
+    "edits": [
+      [
+        79,
+        79,
+        "        if options.get(\"safe_end\") is True:params.append(\"quiet-end-v1\")\n"
+      ],
+      [
+        95,
+        96,
+        "            for legacy in (\"449b8fe457da1b7a74dd1947ecba3f482ca16c541290ac9d17d019c87548f9ae\", \"0708355ed033abe52d4f828d07096c9d70d4386dcb349b2179142c8e6e6003b0\", \"d27e1134faa9e2fdeae987f5d15370e1301446ef66e22413cbe82196e1ade626\"):\n"
+      ]
+    ]
+  },
+  "engine/deep_separator.py": {
+    "before": "d351c1fe32efe73b650b79eed99e0a992023daac32b8473658e7d608c097a5db",
+    "after": "9dafed3448ebc00038bd0fcd76789b855a15a4c8db90e76a6271281ab64cab97",
+    "edits": [
+      [
+        52,
+        53,
+        "def tile_points(n, *, sparse=False):\n    if n<=WIDTH:return [0]\n    if sparse:\n        count=(n-WIDTH+51199)//51200+1\n        return [round(i*(n-WIDTH)/(count-1)) for i in range(count)]\n    points=list(range(0,n-WIDTH+1,40000))\n    if points[-1]!=n-WIDTH:points.append(n-WIDTH)\n    return points\n\n\ndef separate(model,audio,*,sparse=None):\n    \"\"\"Use fewer tiles only in the independently qualified short range.\n\n    If waveform continuity rejects the faster path, retry the established\n    dense path, with no change to downstream two-voice safety checks.\n    Explicit sparse values remain available to the isolated test harness.\n    \"\"\"\n"
+      ],
+      [
+        55,
+        55,
+        "    n=len(audio)\n    auto=sparse is None\n    use_sparse=(6.4*RATE<=n<=7.2*RATE and len(tile_points(n,sparse=True))<len(tile_points(n))) if auto else sparse\n    if use_sparse and auto:\n        try:return _separate(model,audio,True)\n        except ValueError:return _separate(model,audio,False)\n    return _separate(model,audio,use_sparse)\n\n\ndef _separate(model,audio,sparse):\n"
+      ],
+      [
+        63,
+        65,
+        "    points=tile_points(n,sparse=sparse)\n"
+      ]
+    ]
+  },
+  "engine/inference.py": {
+    "before": "34303300adca38da346beaee45d18e4797e0569422bb802b551558d627d3f632",
+    "after": "a0111cd16c61f611c5248dc392d7cbded158249eab79604bedc1c420ea65f5b7",
+    "edits": [
+      [
+        24,
+        24,
+        "    if model==\"rapid\" and mode==\"balanced\" and cores==4:\n        # Reserve two native execution lanes for speaker localisation.\n        # Other hardware sizes and explicit wide/quiet modes keep their\n        # established budgets until their own parity tests pass.\n        return 2\n"
+      ]
+    ]
+  },
+  "engine/rapid_backend.py": {
+    "before": "4a01a41acdcd6c588c90687405d665be4c507cb9dbd786d2ca164ee4d476533b",
+    "after": "642a0de9c3617388408f0078234d24a0b738a12951a98704917c3b05db8440fb",
+    "edits": [
+      [
+        113,
+        114,
+        "        rows=aligned(stream.result,len(x)/RATE,x)\n        # Each decoding window starts a new lexical group. Keep the group\n        # boundary when it is later joined to a preceding native window.\n        if rows and lexical(rows[0][\"text\"]) and not rows[0][\"text\"].startswith(\" \"):\n            rows[0][\"text\"]=\" \"+rows[0][\"text\"]\n        return rows\n"
+      ],
+      [
+        194,
+        195,
+        "    def check_gap(self,audio,start,stop,words,activity,hotwords,*,safe_end=False):\n"
+      ],
+      [
+        199,
+        200,
+        "        last=stop if safe_end or round(stop*RATE)>=len(audio) else max(start,stop-2.5)\n"
+      ]
+    ]
+  },
+  "engine/run.py": {
+    "before": "0c07ffa9445d72f9efa263ae76fea04c9b3c583d767a523ce53cf3d4477b83dd",
+    "after": "b4ce3b7d86a622fc8c666adce33a0c5ea832590f683f9fc9150549f60faafd96",
+    "edits": [
+      [
+        304,
+        305,
+        "    from transcription_overlap import SAMPLE_RATE, decode_windows,pause_plan\n"
+      ],
+      [
+        341,
+        343,
+        "        native=getattr(model,\"native_rapid\",False) is True\n        schedule=pause_plan(source,0,duration,speech,activity) if native else None\n        timer = DecoderClock(0, duration, speech, native=native, activity=activity,schedule=schedule)\n        for entry in decode_windows(source, model, 0, duration, speech, activity=activity,schedule=schedule):\n"
+      ]
+    ]
+  },
+  "engine/stage_clock.py": {
+    "before": "cc86bea855a14761855102192b44e350be7e1d603746015e11d58a5b3e948e5b",
+    "after": "ee8f712833594a07a43aeee7fea17a788b5394f1c195639bd41db25968d5f4f4",
+    "edits": [
+      [
+        59,
+        60,
+        "    def __init__(self, start, end, speech, *, clock=monotonic, native=False, activity=None, schedule=None):\n"
+      ],
+      [
+        62,
+        65,
+        "        plan=lambda: iter(schedule) if schedule is not None else (rapid_plan(start,end,speech,activity) if native else window_plan(start,end,speech))\n        self.remaining = plan()\n        self.total = sum(inside is None or bool(inside) for _, _, inside in plan())\n"
+      ]
+    ]
+  },
+  "engine/transcription_overlap.py": {
+    "before": "449b8fe457da1b7a74dd1947ecba3f482ca16c541290ac9d17d019c87548f9ae",
+    "after": "45afb669336debb17900b5ab55d432ac400f9093807e18e267384db5f920947d",
+    "edits": [
+      [
+        703,
+        704,
+        "def decode_chunk(audio, model, start, stop, inside, hotwords, side=\"mix\", *, preview=None, actual=None, safe_end=False):\n"
+      ],
+      [
+        707,
+        708,
+        "        words=model.check_gap(audio,start,stop,words,actual,hotwords,safe_end=True) if safe_end else model.check_gap(audio,start,stop,words,actual,hotwords)\n"
+      ],
+      [
+        799,
+        800,
+        "def pause_plan(audio,start,end,speech,activity):\n    \"\"\"Cut only a verified quiet gap, otherwise keep three seconds of overlap.\"\"\"\n    language=current()\n    if language not in (\"en\",\"pt\",\"sk\") or (language==\"en\" and end-start<300) or not activity or not isinstance(audio,(np.ndarray,AudioBlocks)):\n        return None\n    width,target={\"en\":(20.,13.),\"pt\":(24.,12.),\"sk\":(18.,10.)}[language]\n    gaps=[]\n    for (_,b),(c,_) in zip(activity,activity[1:]):\n        if c-b<.55:continue\n        mid=round((b+c)/2,3)\n        if not start+.2<mid<end-.2:continue\n        clip=audio[round((mid-.15)*SAMPLE_RATE):round((mid+.15)*SAMPLE_RATE)]\n        if len(clip) and np.max(np.abs(clip))<=.018 and np.sqrt(np.mean(clip**2))<=.003:\n            gaps.append(mid)\n    if not gaps:\n        return None\n    result=[]\n    while start<end:\n        stop=min(end,start+width)\n        safe=False\n        if stop<end:\n            nearby=gaps[bisect_left(gaps,start+4.5):bisect_right(gaps,stop-.1)]\n            if nearby:\n                stop=min(nearby,key=lambda x:abs(x-start-target));safe=True\n        inside=None\n        if speech is not None:\n            first=bisect_right(speech,start,key=lambda p:p[1])\n            last=bisect_left(speech,stop,lo=first,key=lambda p:p[0])\n            inside=speech[first:last]\n        result.append((start,stop,inside))\n        if stop>=end:break\n        start=stop if safe else stop-3.\n    return result\n\n\ndef decode_windows(audio, model, start, end, speech=None, hotwords=\"\", side=\"mix\", *, activity=None, schedule=None):\n"
+      ],
+      [
+        808,
+        809,
+        "    native=getattr(model,\"native_rapid\",False) is True\n    if schedule is None and native:schedule=pause_plan(audio,start,end,speech,activity)\n    plan=iter(schedule if schedule is not None else (rapid_plan(start,end,speech,activity) if native else window_plan(start,end,speech)))\n"
+      ],
+      [
+        832,
+        833,
+        "                options=native_activity(start,stop)\n                if native and following is not None and abs(following[0]-stop)<.001:\n                    options[\"safe_end\"]=True\n                words, cuts = decode_chunk(audio, model, start, stop, inside, hotwords, side, **options)\n"
+      ],
+      [
+        834,
+        838,
+        "        if native and previous_end is not None and start>=previous_end-.001:\n            committed,pending,review=pending,words,None\n        else:\n            committed, pending, review = (\n                join_windows(pending, words, start, previous_end, activity)\n                if previous_end is not None else ([], words, None)\n            )\n"
+      ]
+    ]
+  }
+}
