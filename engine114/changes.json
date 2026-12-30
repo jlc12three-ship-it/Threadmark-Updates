@@ -1,4 +1,15 @@
 {
+  "Notices/Deep-Separator.txt": {
+    "before": null,
+    "after": "aa745c3c1fd59810c29c6d5fb7be702fc3d5373ee0c478152d6749112ef3fb36",
+    "edits": [
+      [
+        0,
+        0,
+        "Optional Deep speech separation\nMossFormer2_SS_16K, Alibaba Speech Lab / ClearerVoice-Studio. Apache License 2.0 (see engine/licenses/Apache-2.0.txt).\nhttps://huggingface.co/alibabasglab/MossFormer2_SS_16K\nFixed 4-second ONNX export by mhavo, with static-shape conversion.\nhttps://huggingface.co/mhavo/mossformer2-ss-16k-onnx\nThreadmark verifies the downloaded ONNX bytes against the published SHA-256 and aligns adjacent excerpts for listening. No model weights are embedded in the installer.\n"
+      ]
+    ]
+  },
   "Notices/Rapid-Model.txt": {
     "before": null,
     "after": "032e60f050e4f781a3bdf67b535536926d0f27be04206f129a4bdb46e34a1b55",
@@ -39,6 +50,17 @@
         89,
         90,
         "        if code.name == \"transcription_overlap.py\" and decode.__name__ == \"decode_chunk\" and options.get(\"actual\") is None:\n"
+      ]
+    ]
+  },
+  "engine/deep_separator.py": {
+    "before": null,
+    "after": "d351c1fe32efe73b650b79eed99e0a992023daac32b8473658e7d608c097a5db",
+    "edits": [
+      [
+        0,
+        0,
+        "\"\"\"Optional deep 4-second MossFormer2 ONNX overlap-add adapter.\n\nPin the exact publicly documented conversion, no remote code, no persistence\nof separated speech. The heavily overlapping windows keep order through\nacoustic continuity, not voice names or transcript inference.\n\"\"\"\nfrom pathlib import Path\nimport numpy as np\nimport os,sys,threading\nRATE=16000\nWIDTH=64000\nPATH='mossformer2_ss_16k.onnx'\nURL='https://huggingface.co/mhavo/mossformer2-ss-16k-onnx/resolve/main/'+PATH\nHASH='54f956bd96736b6f8713d6d31599c31f12cfe591875768088cbe893193f7f1b6'\nSIZE=245120037\n\ndef load(path):\n    import sys\n    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/\"runtime\"/\"overlap\"))\n    import onnxruntime as ort\n    ort.disable_telemetry_events()\n    options=ort.SessionOptions()\n    options.intra_op_num_threads=max(1,min(4,os.cpu_count() or 1))\n    options.inter_op_num_threads=1\n    options.log_severity_level=3\n    model=ort.InferenceSession(str(path),sess_options=options,providers=['CPUExecutionProvider'])\n    assert len(model.get_inputs())==1 and len(model.get_outputs())==1\n    return model\n\ndef fit(mixture,signals):\n    # Orient and fit independent source gains while preserving the relative\n    # loudness supported by the actual mixture. Never amplify a near zero.\n    x=mixture.astype('f8')\n    y=signals.astype('f8')\n    scales=np.linalg.lstsq(y.T,x,rcond=1e-4)[0]\n    if not np.isfinite(scales).all() or np.any(np.abs(scales)>1e5):\n        raise ValueError(\"Cannot fit source gains\")\n    return y*scales[:,None]\n\ndef align(previous, current):\n    # The exact two output permutations, scored by normalised waveform\n    # agreement in the shared original audio. Avoid absolute track ordering.\n    p=previous-np.mean(previous,axis=1,keepdims=True)\n    c=current-np.mean(current,axis=1,keepdims=True)\n    norm=np.linalg.norm(p,axis=1)[:,None]*np.linalg.norm(c,axis=1)[None,:]\n    score=np.where(norm>1e-8,np.abs(p@c.T)/np.maximum(norm,1e-8),0)\n    same=score[0,0]+score[1,1]\n    swap=score[0,1]+score[1,0]\n    if max(same,swap)<.18 or abs(same-swap)<.10:\n        raise ValueError(\"Insufficient overlap continuity\")\n    return np.array([1,0]) if swap>same else np.array([0,1])\n\ndef separate(model,audio):\n    if not (RATE<=len(audio)<=12*RATE and np.isfinite(audio).all()):\n        raise ValueError(\"Invalid separation range\")\n    x=np.asarray(audio,dtype='f4')\n    n=len(x)\n    if n<=WIDTH:\n        left=(WIDTH-n)//2\n        clip=np.pad(x,(left,WIDTH-n-left))\n        raw=np.asarray(model.run(None,{model.get_inputs()[0].name:clip[None,:]})[0])\n        raw=raw.reshape(2,WIDTH)\n        return fit(clip,raw)[:,left:left+n].astype('f4')\n    points=list(range(0,n-WIDTH+1,40000))\n    if points[-1]!=n-WIDTH:points.append(n-WIDTH)\n    acc=np.zeros((2,n),dtype='f8');weight=np.zeros(n)\n    prev=None\n    end=0\n    for j,start in enumerate(points):\n        clip=x[start:start+WIDTH]\n        raw=np.asarray(model.run(None,{model.get_inputs()[0].name:clip[None,:]})[0]).reshape(2,WIDTH)\n        if not np.isfinite(raw).all():raise ValueError(\"Invalid model signal\")\n        out=fit(clip,raw)\n        if prev is not None:\n            shared=end-start\n            order=align(prev[:,-shared:],out[:,:shared])\n            out=out[order]\n        # Weighted crossfades through all common support, with an exact\n        # endpoint for the first and last excerpt. No track length change.\n        win=np.ones(WIDTH)\n        if prev is not None:win[:shared]=np.linspace(.01,1.,shared)\n        next_start=points[j+1] if j+1<len(points) else n\n        if next_start<start+WIDTH:\n            overlap=start+WIDTH-next_start\n            win[-overlap:]*=np.linspace(1.,.01,overlap)\n        acc[:,start:start+WIDTH]+=out*win\n        weight[start:start+WIDTH]+=win\n        prev=out;end=start+WIDTH\n    return (acc/np.maximum(weight,1e-8)).astype('f4')\n\n\n\ndef parent_guard(pid):\n    \"\"\"Close an isolated native worker if its controlling review disappears.\"\"\"\n    if os.name!=\"nt\":return\n    import ctypes\n    dll=ctypes.WinDLL(\"kernel32\",use_last_error=True)\n    dll.OpenProcess.argtypes=(ctypes.c_uint32,ctypes.c_int,ctypes.c_uint32)\n    dll.OpenProcess.restype=ctypes.c_void_p\n    dll.WaitForSingleObject.argtypes=(ctypes.c_void_p,ctypes.c_uint32)\n    dll.WaitForSingleObject.restype=ctypes.c_uint32\n    handle=dll.OpenProcess(0x00100000,0,pid)\n    if not handle:raise OSError(\"Review controller unavailable\")\n    def monitor():\n        if dll.WaitForSingleObject(handle,0xffffffff)==0:os._exit(3)\n    threading.Thread(target=monitor,daemon=True).start()\n\nif __name__==\"__main__\":\n    from model_cache import installed\n    cache=Path(sys.argv[1])\n    n=int(sys.argv[2]);parent_guard(int(sys.argv[3]))\n    if not RATE<=n<=12*RATE:sys.exit(2)\n    audio=np.frombuffer(sys.stdin.buffer.read(4*n+4),dtype='<f4')\n    if len(audio)!=n or not np.isfinite(audio).all():sys.exit(2)\n    folder=installed(cache,\"deep-separator\")\n    if folder is None:sys.exit(3)\n    result=separate(load(folder/PATH),audio)\n    if result.shape!=(2,n) or not np.isfinite(result).all():sys.exit(3)\n    sys.stdout.buffer.write(result.astype('<f4',copy=False).tobytes())\n"
       ]
     ]
   },
@@ -87,12 +109,28 @@
   },
   "engine/models.json": {
     "before": "3fa6bcaddc2a25a78b8ce15ecc68ae9f5ad3826acb20f6c8d4f2c71a2cceef57",
-    "after": "6bfe5b632cda1b2156ee9eb8643af5cb19090a3876413ec43a493234f45b3254",
+    "after": "ae2afc0b696ad41695f9ef3f75d13a8706d0002855b7897ef9a156e1aa62a677",
     "edits": [
       [
         193,
         193,
-        "  },\n  \"rapid\": {\n    \"encoder.int8.onnx\": {\n      \"size\": 42455691,\n      \"sha256\": \"d3b34b1c10a55f1346d8d7d9ab20e162ecda65dc128c3eb46cc80580d5e126ec\"\n    },\n    \"encoder.int8.weights\": {\n      \"size\": 610897920,\n      \"sha256\": \"20ae5418d9d0a91e0ebe711d1c308dc01b63995aa7e46da42ab2b4e53106e98f\"\n    },\n    \"decoder.int8.onnx\": {\n      \"size\": 11845274,\n      \"sha256\": \"0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5\"\n    },\n    \"joiner.int8.onnx\": {\n      \"size\": 6355277,\n      \"sha256\": \"cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98\"\n    },\n    \"tokens.txt\": {\n      \"size\": 93939,\n      \"sha256\": \"d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d\"\n    }\n"
+        "  },\n  \"rapid\": {\n    \"encoder.int8.onnx\": {\n      \"size\": 42455691,\n      \"sha256\": \"d3b34b1c10a55f1346d8d7d9ab20e162ecda65dc128c3eb46cc80580d5e126ec\"\n    },\n    \"encoder.int8.weights\": {\n      \"size\": 610897920,\n      \"sha256\": \"20ae5418d9d0a91e0ebe711d1c308dc01b63995aa7e46da42ab2b4e53106e98f\"\n    },\n    \"decoder.int8.onnx\": {\n      \"size\": 11845274,\n      \"sha256\": \"0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5\"\n    },\n    \"joiner.int8.onnx\": {\n      \"size\": 6355277,\n      \"sha256\": \"cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98\"\n    },\n    \"tokens.txt\": {\n      \"size\": 93939,\n      \"sha256\": \"d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d\"\n    }\n  },\n  \"deep-separator\": {\n    \"mossformer2_ss_16k.onnx\": {\n      \"size\": 245120037,\n      \"sha256\": \"54f956bd96736b6f8713d6d31599c31f12cfe591875768088cbe893193f7f1b6\",\n      \"url\": \"https://huggingface.co/mhavo/mossformer2-ss-16k-onnx/resolve/main/mossformer2_ss_16k.onnx\"\n    }\n"
+      ]
+    ]
+  },
+  "engine/overlap_review.py": {
+    "before": "ccc61bbb42437f180ffb1d84e9e846e092db495d5c857ea610f67ac0ac38ebba",
+    "after": "97a0d81321c5501cd6eed3180b40abd5e8ac8c2878dd061991eca0b708bb9efd",
+    "edits": [
+      [
+        95,
+        95,
+        "\ndef deep_sources(request,audio):\n    \"\"\"Opt-in single local review, using the pinned stronger separator.\n\n    Never use this expensive model for automatic queue checks. The user\n    explicitly selects Deep and the verified weights are cached on-device.\n    The result is two temporary in-memory listening estimates only.\n    \"\"\"\n    import numpy as np\n    import shutil\n    from model_cache import installed,prepare\n    cache=Path(request[\"cache\"])\n    try:\n        if installed(cache,\"deep-separator\") is None:\n            cache.mkdir(parents=True,exist_ok=True)\n            if shutil.disk_usage(cache).free<280*1024**2:\n                raise ValueError(\"Not enough free storage\")\n            prepare(cache,\"deep-separator\",1,lambda *_:None)\n        command=[sys.executable,\"-B\",\"-X\",\"utf8\",str(Path(__file__).with_name(\"deep_separator.py\")),\n                 str(cache),str(len(audio)),str(os.getpid())]\n        result=subprocess.run(command,input=audio.astype(\"<f4\",copy=False).tobytes(),\n            stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,\n            creationflags=getattr(subprocess,\"CREATE_NO_WINDOW\",0),timeout=210,check=True)\n        if len(result.stdout)!=8*len(audio):raise ValueError(\"Invalid separated signal\")\n        return np.frombuffer(result.stdout,dtype=\"<f4\").reshape(2,len(audio))\n    except (OSError,ValueError,RuntimeError,MemoryError,subprocess.SubprocessError) as exc:\n        raise ReviewError(\"Deep separation could not produce verified tracks. Try a shorter selection or Standard separation.\") from exc\n"
+      ],
+      [
+        305,
+        306,
+        "    raw=deep_sources(request,audio) if request.get(\"enhancement\")==\"deep-separate\" else raw_sources(audio)\n    estimates, spans = tracks(audio, raw)\n"
       ]
     ]
   },
@@ -120,12 +158,22 @@
   },
   "engine/recheck.py": {
     "before": "f92a2a97a6dcda00c12d861725edae49f5f5e3d232089cfc7b0e4941c38dd44d",
-    "after": "856591792f0e68ed059ae932f25fa70c9ab10d8b9b0f5de76b4a997c4eb8f342",
+    "after": "d10cba4fd06bb5ffe5ecef75d739c52ab95ae0b947fd8820306ded3ff6537f9d",
     "edits": [
       [
         17,
         18,
         "    if model not in {\"base.en\", \"small.en\", \"small\", \"turbo\", \"large-v3\", \"turbo-int8\", \"large-v3-int8\", \"rapid\"}:\n"
+      ],
+      [
+        131,
+        132,
+        "    if treatment in (\"separate\",\"deep-separate\"):\n"
+      ],
+      [
+        200,
+        201,
+        "    if treatment in (\"separate\",\"deep-separate\"):\n"
       ]
     ]
   },
@@ -204,12 +252,12 @@
   },
   "engine/speech_language.py": {
     "before": "13b1dc668268b550c70734d33e9fa3a7a35f0c230ac162be41156eb1fb80d01f",
-    "after": "7989fca50fd8f15629c5e54323211d23fc80d24e732d97adfa3ec0c3fde6b3c3",
+    "after": "7ce72cbda17af7f7ad859cf9e32ffe7f44214a9eebd39928376259ab32f1977b",
     "edits": [
       [
         0,
         33,
-        "\"\"\"One explicit source language for a recording and its independent rechecks.\"\"\"\nimport os\n\nLANGUAGES = {\n    \"en\": \"English\", \"it\": \"Italiano\", \"sk\": \"Slovenčina\",\n    \"es\": \"Español\", \"fr\": \"Français\", \"de\": \"Deutsch\", \"pt\": \"Português\",\n}\n# Small Multilingual remains supported for the previously qualified Italian\n# path. New languages use the larger multilingual model by default.\nSMALL_LANGUAGES = frozenset({\"en\", \"it\"})\nMULTILINGUAL = frozenset({\"small\", \"turbo\", \"turbo-int8\", \"large-v3\", \"large-v3-int8\", \"rapid\"})\nSHORT = {\n    \"it\": \"sì si no certo vero ok okay bene esatto grazie già giusto davvero capito aspetta basta come cosa chi quando perché dove mai non anche eh ah oh mh mm va ecco ciao salve\",\n    \"es\": \"sí si no claro vale verdad bien exacto gracias correcto entiendo cierto espera basta qué que quién quien cuándo cuando porqué porqué dónde donde nunca tampoco eh ah oh mh mm hola\",\n    \"fr\": \"oui non si bien vrai exact merci vraiment compris attends assez quoi qui quand pourquoi où jamais pas aussi hein eh ah oh mh mm salut\",\n    \"de\": \"ja nein klar genau stimmt danke richtig wirklich verstanden warte genug was wer wann warum wo nie nicht doch auch äh ah oh hm mm hallo\",\n    \"pt\": \"sim não nao claro certo bem exato obrigado obrigada verdade mesmo entendi espera chega quê que quem quando porquê porque onde nunca também né eh ah oh hm mm olá\",\n    \"sk\": \"áno hej nie jasné pravda dobre určite iste správne vďaka ďakujem rozumiem presne naozaj čo kto kedy prečo ako kde počkaj stačí nikdy už však no tak aha ach ok hmm hm ahoj\",\n}\n\n\ndef validate(language, model):\n    if not isinstance(language, str) or language not in LANGUAGES:\n        raise ValueError(\"Choose a supported source language for this recording.\")\n    if language != \"en\" and (model not in MULTILINGUAL or\n                              (model == \"small\" and language not in SMALL_LANGUAGES)):\n        name = LANGUAGES[language]\n        small = \"Small Multilingual, \" if language in SMALL_LANGUAGES else \"\"\n        raise ValueError(f\"For {name} choose {small}Turbo, Full (including Compact models) or Rapid.\")\n    return language\n\n\ndef current():\n    return os.getenv(\"THREADMARK_LANGUAGE\", \"en\")\n\n\ndef configure(language, model):\n    # One worker per recording. A recheck runs in its own fresh worker.\n    os.environ[\"THREADMARK_LANGUAGE\"] = validate(language, model)\n\n\ndef replies(english):\n    language = current()\n    return english if language == \"en\" else set(SHORT[language].split())\n"
+        "\"\"\"One explicit source language for a recording and its independent rechecks.\"\"\"\nimport os\n\nLANGUAGES = {\n    \"en\": \"English\", \"it\": \"Italiano\", \"sk\": \"Slovenčina\",\n    \"es\": \"Español\", \"fr\": \"Français\", \"de\": \"Deutsch\", \"pt\": \"Português\",\n    \"pl\": \"Polski\", \"cs\": \"Čeština\", \"nl\": \"Nederlands\",\n}\n# Small Multilingual remains supported for the previously qualified Italian\n# path. New languages use the larger multilingual model by default.\nSMALL_LANGUAGES = frozenset({\"en\", \"it\"})\nMULTILINGUAL = frozenset({\"small\", \"turbo\", \"turbo-int8\", \"large-v3\", \"large-v3-int8\", \"rapid\"})\nSHORT = {\n    \"pl\": \"tak nie dobrze jasne prawda dokładnie dzięki dziękuję rozumiem czekaj wystarczy co kto kiedy dlaczego gdzie nigdy no chyba już też aha hm hmm okej\",\n    \"cs\": \"ano jo ne dobře jasně pravda přesně děkuji díky rozumím počkej dost co kdo kdy proč kde nikdy taky taky už aha hm hmm okej\",\n    \"nl\": \"ja nee goed zeker precies klopt bedankt dankjewel begrijp wacht genoeg wat wie wanneer waarom waar nooit ook toch al hoor eh ah hm oké ok\",\n    \"it\": \"sì si no certo vero ok okay bene esatto grazie già giusto davvero capito aspetta basta come cosa chi quando perché dove mai non anche eh ah oh mh mm va ecco ciao salve\",\n    \"es\": \"sí si no claro vale verdad bien exacto gracias correcto entiendo cierto espera basta qué que quién quien cuándo cuando porqué porqué dónde donde nunca tampoco eh ah oh mh mm hola\",\n    \"fr\": \"oui non si bien vrai exact merci vraiment compris attends assez quoi qui quand pourquoi où jamais pas aussi hein eh ah oh mh mm salut\",\n    \"de\": \"ja nein klar genau stimmt danke richtig wirklich verstanden warte genug was wer wann warum wo nie nicht doch auch äh ah oh hm mm hallo\",\n    \"pt\": \"sim não nao claro certo bem exato obrigado obrigada verdade mesmo entendi espera chega quê que quem quando porquê porque onde nunca também né eh ah oh hm mm olá\",\n    \"sk\": \"áno hej nie jasné pravda dobre určite iste správne vďaka ďakujem rozumiem presne naozaj čo kto kedy prečo ako kde počkaj stačí nikdy už však no tak aha ach ok hmm hm ahoj\",\n}\n\n\ndef validate(language, model):\n    if not isinstance(language, str) or language not in LANGUAGES:\n        raise ValueError(\"Choose a supported source language for this recording.\")\n    if language != \"en\" and (model not in MULTILINGUAL or\n                              (model == \"small\" and language not in SMALL_LANGUAGES)):\n        name = LANGUAGES[language]\n        small = \"Small Multilingual, \" if language in SMALL_LANGUAGES else \"\"\n        raise ValueError(f\"For {name} choose {small}Turbo, Full (including Compact models) or Rapid.\")\n    return language\n\n\ndef current():\n    return os.getenv(\"THREADMARK_LANGUAGE\", \"en\")\n\n\ndef configure(language, model):\n    # One worker per recording. A recheck runs in its own fresh worker.\n    os.environ[\"THREADMARK_LANGUAGE\"] = validate(language, model)\n\n\ndef replies(english):\n    language = current()\n    return english if language == \"en\" else set(SHORT[language].split())\n"
       ]
     ]
   },
@@ -273,7 +321,7 @@
   },
   "web/app.js": {
     "before": "11601869af9d4ee167708913072982cb9b5a97465780b128e599edc69fdfd1f4",
-    "after": "2a3fd2683249bd54c8277c967b86b9e07813629b6ee21d4e1aa017a7d6760e55",
+    "after": "7337f8a803145f024f54cf7f788c2a7fd1e8f1e5e5fb5daae364745d29194131",
     "edits": [
       [
         18,
@@ -283,7 +331,7 @@
       [
         20,
         22,
-        "const speechLanguages = {\n  en: \"English\", it: \"Italian · Italiano\", sk: \"Slovak · Slovenčina\",\n  es: \"Spanish · Español\", fr: \"French · Français\",\n  de: \"German · Deutsch\", pt: \"Portuguese · Português\",\n};\nconst modelNames = { \"base.en\": \"Base English\", \"small.en\": \"Small English\", small: \"Small Multilingual\", turbo: \"Large V3 Turbo\", rapid: \"Rapid · CPU (Experimental)\", \"large-v3\": \"Large V3 · Full\", \"turbo-int8\": \"Large V3 Turbo · Compact\", \"large-v3-int8\": \"Large V3 Full · Compact\" };\n"
+        "const speechLanguages = {\n  en: \"English\", it: \"Italian · Italiano\", sk: \"Slovak · Slovenčina\",\n  es: \"Spanish · Español\", fr: \"French · Français\",\n  de: \"German · Deutsch\", pt: \"Portuguese · Português\",\n  pl: \"Polish · Polski\", cs: \"Czech · Čeština\", nl: \"Dutch · Nederlands\",\n};\nconst modelNames = { \"base.en\": \"Base English\", \"small.en\": \"Small English\", small: \"Small Multilingual\", turbo: \"Large V3 Turbo\", rapid: \"Rapid · CPU (Experimental)\", \"large-v3\": \"Large V3 · Full\", \"turbo-int8\": \"Large V3 Turbo · Compact\", \"large-v3-int8\": \"Large V3 Full · Compact\" };\n"
       ],
       [
         225,
@@ -323,14 +371,55 @@
       ]
     ]
   },
+  "web/matching.js": {
+    "before": "dcbb3fafb7d2abe0cff36fc678ad07f99df8edeeee0e6abe79005dda3be21fd4",
+    "after": "92c11ab9374348530f8d8a091a9c47062f3fafa58c89d8564af826c51cd74ac0",
+    "edits": [
+      [
+        387,
+        387,
+        "      '<label>Separation quality<select name=\"separationMode\" id=\"separationMode\">' +\n      '<option value=\"separate\">Standard · fast</option><option value=\"deep-separate\">Deep · higher separation (Experimental)</option></select></label>' +\n      '<p>Deep downloads 245 MB on first use and can take tens of seconds. Try a 2–4 second selection. It will not change the saved transcript.</p>' +\n"
+      ],
+      [
+        527,
+        527,
+        "  const quality = $(\"#separationMode\");\n"
+      ],
+      [
+        543,
+        544,
+        "  for (const field of [Start,End,reader,quality]) field.addEventListener(\"input\",reset);\n"
+      ],
+      [
+        557,
+        558,
+        "    const enhancement = quality.value;\n    status.textContent = enhancement === \"deep-separate\" ? \"Preparing Deep model and separating locally. This may take a minute…\" : \"Separating and checking both tracks locally…\";\n"
+      ],
+      [
+        562,
+        563,
+        "      const result = await api(\"recheck/\" + item.id, {rev,model,start,end,enhancement});\n"
+      ]
+    ]
+  },
   "workspace.py": {
     "before": "e728ec30986721f60cf8b9c5b46fd5005b5813b87fdd3128b2faf48b72a74b06",
-    "after": "6255ff8d823159c133b2b6dd35ef463289105dc76f5e6d8e3c51870f1e5c1f43",
+    "after": "1fb69dba2c4da897e87c54b079efb6ee879da3b664b067b0b6cf3170e177173f",
     "edits": [
       [
         45,
         46,
         "MODELS = {\"base.en\", \"small.en\", \"small\", \"turbo\", \"large-v3\", \"rapid\", *COMPACT_MODELS}\n"
+      ],
+      [
+        1123,
+        1124,
+        "            if enhancement not in (\"raw\", \"voice\", \"hum\", \"reduce\", \"isolate\", \"separate\", \"deep-separate\"):\n"
+      ],
+      [
+        1138,
+        1139,
+        "            if enhancement in (\"separate\",\"deep-separate\"):\n"
       ]
     ]
   }
