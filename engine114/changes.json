@@ -1,0 +1,65 @@
+{
+  "engine/run.py": {
+    "before": "c59b0b424c1d5d637fb2838f732ff2d7db5c114d467669eb253b740a6e1e001d",
+    "after": "9e832d4c74c6e153f94791fb07174f8568ba66932a8002cf64352ac27c589191",
+    "edits": [
+      [
+        477,
+        478,
+        "    from speech_language import LANGUAGES, configure\n    parser.add_argument(\"--language\", choices=tuple(LANGUAGES), default=\"en\")\n"
+      ],
+      [
+        480,
+        481,
+        ""
+      ]
+    ]
+  },
+  "engine/speech_language.py": {
+    "before": "13b1dc668268b550c70734d33e9fa3a7a35f0c230ac162be41156eb1fb80d01f",
+    "after": "44198d8e5e08092dbbd9afc0107f8584c1da6efa9c8f99b060f93f663ebc7611",
+    "edits": [
+      [
+        3,
+        4,
+        "LANGUAGES = {\r\n    \"en\": \"English\", \"it\": \"Italiano\", \"sk\": \"Slovenčina\",\r\n    \"es\": \"Español\", \"fr\": \"Français\", \"de\": \"Deutsch\", \"pt\": \"Português\",\r\n}\r\n# Small Multilingual remains supported for the previously qualified Italian\r\n# path. New languages use the larger multilingual model by default.\r\nSMALL_LANGUAGES = frozenset({\"en\", \"it\"})\r\n"
+      ],
+      [
+        7,
+        7,
+        "    \"es\": \"sí si no claro vale verdad bien exacto gracias correcto entiendo cierto espera basta qué que quién quien cuándo cuando porqué porqué dónde donde nunca tampoco eh ah oh mh mm hola\",\r\n    \"fr\": \"oui non si bien vrai exact merci vraiment compris attends assez quoi qui quand pourquoi où jamais pas aussi hein eh ah oh mh mm salut\",\r\n    \"de\": \"ja nein klar genau stimmt danke richtig wirklich verstanden warte genug was wer wann warum wo nie nicht doch auch äh ah oh hm mm hallo\",\r\n    \"pt\": \"sim não nao claro certo bem exato obrigado obrigada verdade mesmo entendi espera chega quê que quem quando porquê porque onde nunca também né eh ah oh hm mm olá\",\r\n"
+      ],
+      [
+        13,
+        18,
+        "        raise ValueError(\"Choose a supported source language for this recording.\")\r\n    if language != \"en\" and (model not in MULTILINGUAL or\r\n                              (model == \"small\" and language not in SMALL_LANGUAGES)):\r\n        name = LANGUAGES[language]\r\n        small = \"Small Multilingual, \" if language in SMALL_LANGUAGES else \"\"\r\n        raise ValueError(f\"For {name} choose {small}Turbo or Full (including Compact models).\")\r\n"
+      ]
+    ]
+  },
+  "web/app.js": {
+    "before": "11601869af9d4ee167708913072982cb9b5a97465780b128e599edc69fdfd1f4",
+    "after": "05c8da0d4c6e0ccceca87646ad0a9b2b4bb12c98ac184abe4718be8cfd610c66",
+    "edits": [
+      [
+        18,
+        19,
+        "    (!id.endsWith(\".en\") && !(![\"en\", \"it\"].includes(language) && id === \"small\"));\n"
+      ],
+      [
+        20,
+        21,
+        "const speechLanguages = {\n  en: \"English\", it: \"Italian · Italiano\", sk: \"Slovak · Slovenčina\",\n  es: \"Spanish · Español\", fr: \"French · Français\",\n  de: \"German · Deutsch\", pt: \"Portuguese · Português\",\n};\n"
+      ],
+      [
+        225,
+        226,
+        "      if (english && !hint.hidden) hint.textContent = \"Small Multilingual is a lighter option for English and Italian. Use Turbo for the other supported languages.\";\n"
+      ],
+      [
+        229,
+        230,
+        "          (language.value === \"it\" ? \"Italian stays in the original language. \" : \"Choose Turbo or Full. Speech stays in the original language. \") +\n"
+      ]
+    ]
+  }
+}

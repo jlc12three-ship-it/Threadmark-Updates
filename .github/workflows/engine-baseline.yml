@@ -1,28 +1,36 @@
-name: Prepare Threadmark 11.3 engine baseline
+name: Threadmark 11.4 multilingual qualification
 on:
   push:
     branches: [verify/threadmark-114-engine]
 permissions:
   contents: read
 jobs:
-  baseline:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+  languages:
+    runs-on: windows-2022
+    timeout-minutes: 35
     steps:
-      - name: Download and verify released Threadmark
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Verify and unpack the released setup
         shell: python
         run: |
-          import hashlib,urllib.request,shutil,zipfile,os
+          import hashlib,urllib.request,shutil,zipfile
           from pathlib import Path
           with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.3/Threadmark-11.3-Setup.exe',timeout=120) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
           with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='59ece2addf5b8be11305bd7aefc1c51fd6f6e32f6d7a2c854d3a8013abf95821'
-          with zipfile.ZipFile('setup.exe') as z:
-              names=[n for n in z.namelist() if n.startswith('App/') and not n.startswith(('App/runtime/','App/models/','App/analysis_models/','App/Examples/')) and Path(n).suffix.lower() in {'.py','.json','.js','.css','.html','.md','.txt','.cmd'}]
-              for name in names:z.extract(name,'baseline')
-              print(f'Extracted {len(names)} source files from the authenticated installer')
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: Threadmark-11.3-engine-baseline
-          path: baseline
-          retention-days: 4
-          if-no-files-found: error
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Apply the candidate source only
+        working-directory: baseline/App
+        run: |
+          python -X utf8 ../../engine114/overlay.py
+          if ($LASTEXITCODE) { throw 'Overlay does not match baseline' }
+          node --check web/app.js
+      - name: Test language settings and accented text, then transcribe held-out recordings
+        working-directory: baseline/App
+        run: runtime/python.exe -B -X utf8 -u ../../engine114/new_languages.py
