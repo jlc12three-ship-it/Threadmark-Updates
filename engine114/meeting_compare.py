@@ -48,13 +48,13 @@ def matched_score(doc,words):
                 accuracy=round(100*good/max(1,len(pairs)),2),labels=len(predicted),
                 unclear=sum(b not in predicted for a,b in pairs),
                 bySpeaker=sorted(int(x) for x in matrix.sum(axis=1)),
-                countEvidence=doc['evidence'].get('speakerCount'))
+                countEvidence=doc['evidence'].get('speakerCount'),dominantEvidence=doc['evidence'].get('dominantVoice'))
 
 def case(meeting,kind):
     words=prepare(meeting,DIR,kind)
     saved=(APP/'engine/run.py').read_bytes()
-    added=APP/'engine/speaker_count.py'
-    assert not added.exists()
+    added=[APP/path for path,row in json.loads((ROOT/'speaker-changes.json').read_text()).items() if row['before'] is None]
+    assert all(not p.exists() for p in added)
     with tempfile.TemporaryDirectory() as cache:
         doc,row=run('11.3 released',loc='meeting',flags=('--detail','efficient'),cache=cache)
         baseline=matched_score(doc,words)
@@ -69,7 +69,7 @@ def case(meeting,kind):
               correctDelta=result['correct']-baseline['correct'],labelDelta=result['labels']-baseline['labels'])),flush=True)
         finally:
             (APP/'engine/run.py').write_bytes(saved)
-            added.unlink(missing_ok=True)
+            for path in added:path.unlink(missing_ok=True)
 if __name__=='__main__':
     models()
     which=os.getenv('QA_SET','a')
