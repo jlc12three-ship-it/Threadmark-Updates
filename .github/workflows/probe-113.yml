@@ -32,7 +32,7 @@ jobs:
           with zipfile.ZipFile('tm.exe') as z:
               z.extractall('baseline')
           print('Logical processors',os.cpu_count())
-      - name: Count repeated passes and verify aligned coverage on synthetic test copies
+      - name: Test adaptive pauses on full Turbo with word timing and voice checks
         working-directory: baseline/App
         shell: python
         env:
@@ -47,34 +47,16 @@ jobs:
           lang=os.environ["LOCALE"]
           locale='en_us' if lang=='en' else lang+'_'+lang
           models()
-          test_set(locale,135 if lang=='en' else 80,skip=0 if lang=='en' else 5)
+          test_set(locale,210 if lang=='en' else 85, skip=0 if lang=='en' else 5)
           path=APP/'engine/transcription_overlap.py'
           s=path.read_text(encoding='utf8')
-          s=s.replace('        if not segments or missing_speech() or any(','''        gaps=missing_speech()
-                  print("WINDOW",start,stop,len(segments),gaps,round(max([w.end-w.start for seg in segments for w in (seg.words or [])] or [0]),1),
-                        round(min([w.start for seg in segments for w in (seg.words or [])] or [0]),2),
-                        round(max([w.end for seg in segments for w in (seg.words or [])] or [0]),2),
-                        [(round(x-start,2),round(y-start,2)) for x,y in (inside or [])][:8],file=__import__("sys").stderr)
-                  if not segments or gaps or any(''').replace('            segments, _ = model.transcribe(snippet, beam_size=3, **options)','''            print('RETRY',start,file=__import__("sys").stderr)
-                      segments, _ = model.transcribe(snippet, beam_size=3, **options)''')
-          src=Path('runtime/site/faster_whisper/transcribe.py')
-          f=src.read_text(encoding='utf8')
-          assert '            if seek > 0 or encoder_output is None:' in f
-          f=f.replace('            if seek > 0 or encoder_output is None:', '''            print("NATIVE",seek,segment_size,file=__import__("sys").stderr)
-                      if seek > 0 or encoder_output is None:''')
-          harness=Path('../../speech/measure.py').read_text(encoding='utf8')
-          harness=harness.replace('        events=', '''        for line in r.stderr.decode(errors='ignore').splitlines():
-                      if line.startswith(('WINDOW','RETRY','NATIVE')):print(line,flush=True)
-                  events=''')
-          scope={'__name__':'timing'}
-          exec(harness,scope)
-          for profile in ['stable','bounded']:
-              t=f
-              if profile=='bounded':
-                  t=f.replace('            if seek > 0 or encoder_output is None:', '''            if seek > 0 and segment_size <= 220: break
-                      if seek > 0 or encoder_output is None:''')
-              src.write_text(t,encoding='utf8')
-              path.write_text(s,encoding='utf8')
-              doc,r=scope['run'](profile,loc=locale,lang=lang,flags=('--detail','efficient'))
-              print("STATS",profile,"gaps",sum('Possible gap' in x['flags'] for x in doc['segments']),flush=True)
+          for trial in [0,21,17]:
+              t=s
+              if trial:
+                  i=t.index('def window_plan(')
+                  j=t.index('def decode_windows(')
+                  t=t[:i]+"def pause_plan(start, end, speech, floor):\n    while start < end:\n        stop = min(start + WINDOW, end)\n        following = start + STEP\n        if speech is not None and stop < end:\n            i=bisect_right(speech, stop, key=lambda pair:pair[1])-1\n            if i>=0:\n                a=speech[i][1]\n                b=speech[i+1][0] if i+1<len(speech) else end\n                if a-start>=floor and b-a>=.4 and b<end:\n                    stop=min(a+.35,stop,(a+b)/2)\n                    following=max(stop,b-.35)\n        if speech is None: inside=None\n        else:\n            first=bisect_right(speech,start,key=lambda p:p[1])\n            last=bisect_left(speech,stop,lo=first,key=lambda p:p[0])\n            inside=speech[first:last]\n        yield start,stop,inside\n        if stop>=end:break\n        start=following\n        if stop>following and end-start<7.5:start=end-17\n".replace("pause_plan(start, end, speech, floor)",f"window_plan(start, end, speech, floor={trial})")+'\n\n'+t[j:]
+              path.write_text(t,encoding='utf8')
+              doc,r=run('pause'+str(trial),loc=locale,lang=lang,flags=('--detail','efficient'))
+              print("STATS",trial,"gaps",sum('Possible gap' in x['flags'] for x in doc['segments']),flush=True)
           
