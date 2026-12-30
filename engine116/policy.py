@@ -3,7 +3,7 @@ import json,os,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 APP=Path.cwd()
-sys.path[:0]=[str(ROOT/'engine114'),str(ROOT/'prior/speech'),str(APP/'engine')]
+sys.path[:0]=[str(ROOT/'engine116'),str(ROOT/'engine114'),str(ROOT/'prior/speech'),str(APP/'engine')]
 from rapid_qa import ready
 from fixtures import DIR,test_set
 from measure import run
