@@ -3,7 +3,7 @@ from pathlib import Path
 import json,sys,time,wave,os
 import numpy as np
 ROOT=Path(__file__).resolve().parents[2];APP=Path.cwd()
-sys.path[:0]=[str(APP/'engine'),str(ROOT/'engine114'),str(ROOT/'prior/speech')]
+sys.path[:0]=[str(Path(__file__).resolve().parent),str(APP/'engine'),str(ROOT/'engine114'),str(ROOT/'prior/speech')]
 from meeting_fixture import prepare
 from model_cache import prepare as prepare_model
 from audit_speech import detect_speech
