@@ -1,4 +1,4 @@
-name: Threadmark repair qualification
+name: Threadmark 11.3 repair qualification
 on:
   push:
     branches: [verify/threadmark-version-repair]
@@ -6,13 +6,44 @@ permissions:
   contents: read
 jobs:
   qualify:
+    if: github.repository == 'jlc12three-ship-it/Threadmark-Updates'
     runs-on: windows-2025
-    timeout-minutes: 12
+    timeout-minutes: 13
     steps:
-      - name: Confirm Windows build capacity
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build graphical repair and qualification harness
         shell: powershell
         run: |
           $ErrorActionPreference='Stop'
           $csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          if (!(Test-Path $csc)) { throw "C# compiler missing" }
-          Write-Host "Threadmark Windows runner ready"
+          $zip='Threadmark-11.3-Update-from-11.2.zip'
+          if ((Get-FileHash $zip).Hash -ne '3ABBB7FF50F8A93847B35F859A0B2EF1B620CC081B2223D9228754B21DB932D5') {throw 'Incorrect update'}
+          if ((Get-FileHash 'from-11.2.release').Hash -ne '3A21AE82B39AF4B3AC97EDA22D3B3D2F3A7E580E1D620BCF5220E429590C5C39') {throw 'Incorrect notice'}
+          New-Item -ItemType Directory dist -Force | Out-Null
+          $options=@('/nologo','/optimize+','/platform:x64','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',"/resource:$zip,Threadmark.Patch",'/resource:from-11.2.release,Threadmark.Notice','repair\Repair.cs')
+          & $csc @options /target:winexe /out:dist\Threadmark-11.3-Repair.exe /main:Repair
+          if($LASTEXITCODE){throw 'Repair compile failed'}
+          & $csc @options /target:exe /out:dist\Checks.exe /main:Checks repair\Checks.cs
+          if($LASTEXITCODE){throw 'Test compile failed'}
+      - name: Retrieve and verify the existing Threadmark 11.2 bootstrap
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          from pathlib import Path
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.2/Threadmark-11.2-Setup.exe',timeout=120) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='c65c3c0118deac95fdd526a63f5539d86abd8cd5ebeeffe7a98912142b9efb3c'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall(Path('fixture'))
+      - name: Repair a blocked version, protect a held workspace and launch 11.3
+        shell: powershell
+        run: |
+          & .\dist\Checks.exe fixture workspace
+          if($LASTEXITCODE){throw 'Threadmark repair checks failed'}
+          Get-FileHash dist\Threadmark-11.3-Repair.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Threadmark-11.3-Repair-tested
+          path: dist/Threadmark-11.3-Repair.exe
+          retention-days: 4
+          if-no-files-found: error
