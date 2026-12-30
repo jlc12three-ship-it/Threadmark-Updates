@@ -30,7 +30,10 @@ def provision(folder):
     return dest
 
 def load(path):
+    import sys
+    sys.path.insert(0,str(Path.cwd()/"runtime/overlap"))
     import onnxruntime as ort
+    ort.disable_telemetry_events()
     options=ort.SessionOptions()
     options.intra_op_num_threads=4
     options.inter_op_num_threads=1
@@ -98,3 +101,13 @@ def separate(model,audio):
         weight[start:start+WIDTH]+=win
         prev=out;end=start+WIDTH
     return (acc/np.maximum(weight,1e-8)).astype('f4')
+
+
+if __name__=="__main__":
+    import sys
+    path=Path(sys.argv[1])
+    n=int(sys.argv[2])
+    audio=np.frombuffer(sys.stdin.buffer.read(4*n+4),dtype='<f4')
+    assert len(audio)==n
+    result=separate(load(path),audio)
+    sys.stdout.buffer.write(result.astype('<f4',copy=False).tobytes())
