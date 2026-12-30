@@ -1,0 +1,18 @@
+name: Threadmark repair qualification
+on:
+  push:
+    branches: [verify/threadmark-version-repair]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - name: Confirm Windows build capacity
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          if (!(Test-Path $csc)) { throw "C# compiler missing" }
+          Write-Host "Threadmark Windows runner ready"
