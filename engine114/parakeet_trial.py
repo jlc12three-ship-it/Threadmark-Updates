@@ -52,36 +52,52 @@ def recognizer(folder,threads=4):
         num_threads=threads,model_type="nemo_transducer",feature_dim=128,decoding_method="greedy_search",provider="cpu")
 
 def aligned(result,seconds,offset):
+    import re,unicodedata
     tok=list(result.tokens); starts=list(result.timestamps)
     duration=list(getattr(result,"durations",[])); logp=list(getattr(result,"ys_log_probs",[]))
-    if len(tok)!=len(starts) or not tok:return [],False
+    def fail(reason,**info):
+        print('ALIGNMENT_VETO',json.dumps(dict(reason=reason,count=len(tok),**info)),flush=True)
+        return [],False
+    if len(tok)!=len(starts) or not tok:return fail("empty-or-size")
     if len(duration)!=len(tok):duration=[0.]*len(tok)
-    # Match serialized text exactly after reconstructing SentencePiece
-    # whitespace. Preserve punctuation and case for review.
+    # Match serialized lexical text, allow only Unicode-equivalent forms.
     strs=[t.replace('▁',' ') for t in tok]
-    text=''.join(strs).strip()
-    if tokens(text)!=tokens(result.text):return [],False
+    joined=''.join(strs)
+    normal=lambda text:tokens(unicodedata.normalize('NFKC',text))
+    if normal(joined)!=normal(result.text):
+        a,b=normal(joined),normal(result.text)
+        return fail("token-text",joinedWords=len(a),textWords=len(b),edits=edits(a,b))
+    char_token=[]
+    for i,t in enumerate(strs):char_token.extend([i]*len(t))
     groups=[]
-    for i,t in enumerate(strs):
-        if not t:continue
-        if any("▁" in t for t in strs):raise ValueError("unconverted token")
-        if t[0].isspace() or not groups:groups.append([])
-        if len(t.strip().split())>1:return [],False
-        groups[-1].append(i)
+    # Some tokenizers put punctuation after a standalone whitespace token.
+    # Keep each visible text chunk and coalesce words that actually share
+    # the same token time rather than invent separate word boundaries.
+    for m in re.finditer(r'\S+',joined):
+        ids=sorted(set(char_token[m.start():m.end()]))
+        if groups and ids[0]==groups[-1][2][-1]:
+            a,_,old=groups.pop()
+            groups.append((a,m.end(),sorted(set(old+ids))))
+        else:groups.append((m.start(),m.end(),ids))
     rows=[]
-    for j,g in enumerate(groups):
-        text=''.join(strs[i] for i in g)
-        if not text.strip():continue
-        if not all(math.isfinite(starts[i]) and math.isfinite(duration[i]) for i in g):return [],False
+    for j,(left,right,g) in enumerate(groups):
+        text=joined[left:right].strip()
+        if not all(math.isfinite(starts[i]) and math.isfinite(duration[i]) for i in g):return fail("nonfinite")
         a=max(0,starts[g[0]])
+        if a>seconds:
+            if a>seconds+.16:return fail("overrun",overrun=round(a-seconds,3))
+            a=max(0,seconds-.01)
         b=max(starts[i]+duration[i] for i in g)
-        next_start=starts[groups[j+1][0]] if j+1<len(groups) else seconds
-        b=min(seconds,next_start,max(b,a+.08))
-        if a>seconds or b<a or b-a>3.5:return [],False
+        next_start=starts[groups[j+1][2][0]] if j+1<len(groups) else seconds
+        if next_start<a-.02:return fail("reverse",delta=round(next_start-a,3))
+        b=min(seconds,max(a,next_start),max(b,a+.04))
+        if b<a:return fail("end-before-start",delta=round(a-b,3))
+        if b-a>3.5:return fail("stretched",length=round(b-a,3))
         confidence=float(np.exp(np.mean([min(0,logp[i]) for i in g]))) if len(logp)==len(tok) else 0.
-        rows.append(dict(text=(' ' if rows else '')+text.strip(),start=round(offset+a,3),end=round(offset+b,3),
+        rows.append(dict(text=(' ' if rows else '')+text,start=round(offset+a,3),end=round(offset+b,3),
             probability=round(confidence,3)))
-    return rows,bool(rows) and tokens(''.join(w['text'] for w in rows))==tokens(result.text)
+    if normal(''.join(w['text'] for w in rows))!=normal(result.text):return fail("reconstruction")
+    return rows,bool(rows)
 
 def screen(model,audio,window):
     live=detect_speech(audio,padding=0);speech=pad_speech(live,len(audio)/16000)
