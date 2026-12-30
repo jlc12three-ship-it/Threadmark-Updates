@@ -37,7 +37,7 @@ jobs:
       - name: Apply candidate overlay
         if: matrix.case == 'deep' || matrix.case == 'regression'
         working-directory: baseline/App
-        run: python -B -X utf8 -c "import sys;from pathlib import Path;sys.path.insert(0,'../../engine114');from overlay import apply;apply(Path.cwd(),Path('../../engine116/changes.json'))"
+        run: python -B -X utf8 -c "import sys;from pathlib import Path;sys.path.insert(0,'../../engine116');from overlay116 import apply;apply(Path.cwd(),Path('../../engine116/changes.json'))"
       - name: Real deep separator and single-voice safety
         if: matrix.case == 'deep'
         working-directory: baseline/App
