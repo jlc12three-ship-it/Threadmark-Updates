@@ -21,8 +21,8 @@ if case in ('easy','hard'):
 elif case=='en':
     loc='en_us';lang='en';n=0;ref=None;test_set(loc,310,skip=2)
 else:
-    loc={'sk':'sk_sk','pt':'pt_br'}[case];lang=case;n=1;ref=None
-    test_set(loc,165,skip=87)
+    loc={'sk':'sk_sk','pt':'pt_br','it':'it_it','fr':'fr_fr'}[case];lang=case;n=1;ref=None
+    test_set(loc,165 if case in ('sk','pt') else 105,skip=87)
 a,old=run('11.5 released Rapid',loc=loc,lang=lang,model='rapid',n=n,flags=('--detail','efficient'))
 apply(APP,ROOT/'engine116/changes.json')
 b,new=run('11.6 candidate Rapid',loc=loc,lang=lang,model='rapid',n=n,flags=('--detail','efficient'))

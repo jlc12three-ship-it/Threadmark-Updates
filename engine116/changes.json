@@ -54,12 +54,12 @@
   },
   "engine/inference.py": {
     "before": "34303300adca38da346beaee45d18e4797e0569422bb802b551558d627d3f632",
-    "after": "a0111cd16c61f611c5248dc392d7cbded158249eab79604bedc1c420ea65f5b7",
+    "after": "09d51dae3164a2507082b097268a8bb3acf76df6fa9cc74937014546f6c0f3a3",
     "edits": [
       [
         24,
         24,
-        "    if model==\"rapid\" and mode==\"balanced\" and cores==4:\n        # Reserve two native execution lanes for speaker localisation.\n        # Other hardware sizes and explicit wide/quiet modes keep their\n        # established budgets until their own parity tests pass.\n        return 2\n"
+        "    if (model==\"rapid\" and mode==\"balanced\" and cores==4\n            and os.getenv(\"THREADMARK_LANGUAGE\", \"en\") in (\"en\",\"sk\")):\n        # Reserve two native execution lanes for speaker localisation.\n        # Other hardware sizes and explicit wide/quiet modes keep their\n        # established budgets until their own parity tests pass.\n        # Portuguese and other languages retain the released policy.\n        return 2\n"
       ]
     ]
   },
@@ -118,7 +118,7 @@
   },
   "engine/transcription_overlap.py": {
     "before": "449b8fe457da1b7a74dd1947ecba3f482ca16c541290ac9d17d019c87548f9ae",
-    "after": "45afb669336debb17900b5ab55d432ac400f9093807e18e267384db5f920947d",
+    "after": "f86806f2f409a3bf41bca1d7bd56593ac4cb950fc2ff92c45a4728a848a98420",
     "edits": [
       [
         703,
@@ -133,7 +133,7 @@
       [
         799,
         800,
-        "def pause_plan(audio,start,end,speech,activity):\n    \"\"\"Cut only a verified quiet gap, otherwise keep three seconds of overlap.\"\"\"\n    language=current()\n    if language not in (\"en\",\"pt\",\"sk\") or (language==\"en\" and end-start<300) or not activity or not isinstance(audio,(np.ndarray,AudioBlocks)):\n        return None\n    width,target={\"en\":(20.,13.),\"pt\":(24.,12.),\"sk\":(18.,10.)}[language]\n    gaps=[]\n    for (_,b),(c,_) in zip(activity,activity[1:]):\n        if c-b<.55:continue\n        mid=round((b+c)/2,3)\n        if not start+.2<mid<end-.2:continue\n        clip=audio[round((mid-.15)*SAMPLE_RATE):round((mid+.15)*SAMPLE_RATE)]\n        if len(clip) and np.max(np.abs(clip))<=.018 and np.sqrt(np.mean(clip**2))<=.003:\n            gaps.append(mid)\n    if not gaps:\n        return None\n    result=[]\n    while start<end:\n        stop=min(end,start+width)\n        safe=False\n        if stop<end:\n            nearby=gaps[bisect_left(gaps,start+4.5):bisect_right(gaps,stop-.1)]\n            if nearby:\n                stop=min(nearby,key=lambda x:abs(x-start-target));safe=True\n        inside=None\n        if speech is not None:\n            first=bisect_right(speech,start,key=lambda p:p[1])\n            last=bisect_left(speech,stop,lo=first,key=lambda p:p[0])\n            inside=speech[first:last]\n        result.append((start,stop,inside))\n        if stop>=end:break\n        start=stop if safe else stop-3.\n    return result\n\n\ndef decode_windows(audio, model, start, end, speech=None, hotwords=\"\", side=\"mix\", *, activity=None, schedule=None):\n"
+        "def pause_plan(audio,start,end,speech,activity):\n    \"\"\"Cut only a verified quiet gap, otherwise keep three seconds of overlap.\"\"\"\n    language=current()\n    if language not in (\"en\",\"sk\") or (language==\"en\" and end-start<300) or not activity or not isinstance(audio,(np.ndarray,AudioBlocks)):\n        return None\n    width,target={\"en\":(20.,13.),\"sk\":(18.,10.)}[language]\n    gaps=[]\n    for (_,b),(c,_) in zip(activity,activity[1:]):\n        if c-b<.55:continue\n        mid=round((b+c)/2,3)\n        if not start+.2<mid<end-.2:continue\n        clip=audio[round((mid-.15)*SAMPLE_RATE):round((mid+.15)*SAMPLE_RATE)]\n        if len(clip) and np.max(np.abs(clip))<=.018 and np.sqrt(np.mean(clip**2))<=.003:\n            gaps.append(mid)\n    if not gaps:\n        return None\n    result=[]\n    while start<end:\n        stop=min(end,start+width)\n        safe=False\n        if stop<end:\n            nearby=gaps[bisect_left(gaps,start+4.5):bisect_right(gaps,stop-.1)]\n            if nearby:\n                stop=min(nearby,key=lambda x:abs(x-start-target));safe=True\n        inside=None\n        if speech is not None:\n            first=bisect_right(speech,start,key=lambda p:p[1])\n            last=bisect_left(speech,stop,lo=first,key=lambda p:p[0])\n            inside=speech[first:last]\n        result.append((start,stop,inside))\n        if stop>=end:break\n        start=stop if safe else stop-3.\n    return result\n\n\ndef decode_windows(audio, model, start, end, speech=None, hotwords=\"\", side=\"mix\", *, activity=None, schedule=None):\n"
       ],
       [
         808,

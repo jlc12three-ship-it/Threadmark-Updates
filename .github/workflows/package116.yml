@@ -1,0 +1,44 @@
+name: Threadmark 11.6 Windows package qualification
+on:
+  push:
+    branches: [verify/threadmark-11.6-package]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: b1ff1662d09a1668ca4b14627682126c8bce2ef4
+          path: channel
+          persist-credentials: false
+      - name: Verify and unpack Threadmark 11.5
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.5/Threadmark-11.5-Setup.exe',timeout=120) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='3472e43adaa7868231f3b639a2ecc093f93415889a0c0ed8f59427dbbd083dca'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Build and verify Windows installer and exact incremental delta
+        run: python -B -X utf8 -u engine116/build116.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Threadmark-11.6-tested
+          path: |
+            out/Threadmark-11.6-Setup.exe
+            out/Threadmark-11.6-Setup.exe.sha256
+            out/Threadmark-11.6-Update-from-11.5.zip
+            out/delta.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 4
