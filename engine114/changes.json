@@ -26,6 +26,17 @@
       ]
     ]
   },
+  "engine/channels.py": {
+    "before": "e9b4024f0753239d2959c99a4bf73be25d6911e9fc6d26b9ffdfc7fc99deb713",
+    "after": "4f4035d80a1b6abce50939abf1b8fa62dae7b4ee264120c1b490028bf3085dfa",
+    "edits": [
+      [
+        105,
+        106,
+        "    timer = DecoderClock(first, last, speech, native=getattr(model,\"native_rapid\",False) is True, activity=voice)\n"
+      ]
+    ]
+  },
   "engine/checkpoints.py": {
     "before": "6398186fc16827546d25e6192b09cff513cd0649697f4735f956d22996e70eb2",
     "after": "99197dd8d23f520266b40cf65376afff49357c99eaad3b70934012062eed81ef",
@@ -142,12 +153,17 @@
   },
   "engine/run.py": {
     "before": "c59b0b424c1d5d637fb2838f732ff2d7db5c114d467669eb253b740a6e1e001d",
-    "after": "a6a8942b62ff20a9dc9764792d4b18ed37dc4d86963e7ef88f36914f867aa71a",
+    "after": "0c07ffa9445d72f9efa263ae76fea04c9b3c583d767a523ce53cf3d4477b83dd",
     "edits": [
       [
         108,
         108,
         "    if labeler is label_turns and not count:\n        from speaker_count import choose\n        try:\n            estimate=choose(audio,turns,indices,vectors,voice)\n        except (RuntimeError,ValueError,OSError,MemoryError):\n            estimate=None\n        if estimate is not None:\n            count=estimate[\"estimated\"]\n            if profiles is not None:profiles[\"speakerCount\"]=estimate\n    if labeler is label_turns and not count and profiles is not None:\n        from dominant_voice import propose as dominant\n        try:\n            proposal=dominant(audio,turns,indices,vectors,voice,models.parent)\n        except (RuntimeError,ValueError,OSError,MemoryError):\n            proposal=None\n        if proposal is not None:profiles[\"dominantCore\"]=proposal\n"
+      ],
+      [
+        325,
+        326,
+        "        timer = DecoderClock(0, duration, speech, native=getattr(model,\"native_rapid\",False) is True, activity=activity)\n"
       ],
       [
         340,
@@ -213,9 +229,25 @@
       ]
     ]
   },
+  "engine/stage_clock.py": {
+    "before": "bbbee1a8eb3ab5300a7ff92977a5bec6605e28968b72b500cb70ebf4dc870ac5",
+    "after": "cc86bea855a14761855102192b44e350be7e1d603746015e11d58a5b3e948e5b",
+    "edits": [
+      [
+        59,
+        61,
+        "    def __init__(self, start, end, speech, *, clock=monotonic, native=False, activity=None):\n        from transcription_overlap import window_plan,rapid_plan\n"
+      ],
+      [
+        62,
+        64,
+        "        schedule=lambda:rapid_plan(start,end,speech,activity) if native else window_plan(start,end,speech)\n        self.remaining = schedule()\n        self.total = sum(inside is None or bool(inside) for _, _, inside in schedule())\n"
+      ]
+    ]
+  },
   "engine/transcription_overlap.py": {
     "before": "d27e1134faa9e2fdeae987f5d15370e1301446ef66e22413cbe82196e1ade626",
-    "after": "48c2247d8368a5b64943f809df1ebd9d80dd06b32a00d22565948e340d8893e4",
+    "after": "7be0498540dffc3348dd05498c6ea63bd9e1da482427c09934bb9dd9653334cf",
     "edits": [
       [
         703,
@@ -233,9 +265,14 @@
         "    if efficient(model) or getattr(model,\"native_rapid\",False) is True:\n"
       ],
       [
+        771,
+        771,
+        "def rapid_plan(start,end,speech,activity=None):\n    \"\"\"Language-aware short windows; maintain a complete, overlapping clock.\"\"\"\n    language=current()\n    if language not in (\"en\",\"pt\",\"sk\"):\n        yield from window_plan(start,end,speech)\n        return\n    width,overlap,adaptive={\"en\":(20.,3.,False),\"pt\":(24.,3.,True),\"sk\":(18.,3.,True)}[language]\n    gaps=[] if not activity or not adaptive else [(b+c)/2 for (_,b),(c,_) in zip(activity,activity[1:]) if c-b>=.45]\n    while start<end:\n        stop=min(end,start+width)\n        if stop<end and gaps:\n            nearby=gaps[bisect_left(gaps,stop-4):bisect_right(gaps,stop+2)]\n            if nearby:stop=min(nearby,key=lambda p:abs(p-stop))\n        inside=None\n        if speech is not None:\n            first=bisect_right(speech,start,key=lambda pair:pair[1])\n            last=bisect_left(speech,stop,lo=first,key=lambda pair:pair[0])\n            inside=speech[first:last]\n        yield start,stop,inside\n        if stop>=end:break\n        start=stop-overlap\n\n\n"
+      ],
+      [
         774,
-        774,
-        "    def native_activity(a,b):\n        if activity is None or getattr(model,\"native_rapid\",False) is not True:\n            return {}\n        first=bisect_right(activity,a,key=lambda pair:pair[1])\n        last=bisect_left(activity,b,lo=first,key=lambda pair:pair[0])\n        return {\"actual\":activity[first:last]}\n"
+        775,
+        "    def native_activity(a,b):\n        if activity is None or getattr(model,\"native_rapid\",False) is not True:\n            return {}\n        first=bisect_right(activity,a,key=lambda pair:pair[1])\n        last=bisect_left(activity,b,lo=first,key=lambda pair:pair[0])\n        return {\"actual\":activity[first:last]}\n    plan = iter(rapid_plan(start,end,speech,activity) if getattr(model,\"native_rapid\",False) is True else window_plan(start,end,speech))\n"
       ],
       [
         798,
