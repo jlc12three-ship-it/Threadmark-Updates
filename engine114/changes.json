@@ -56,6 +56,27 @@
       ]
     ]
   },
+  "engine/overlap_review.py": {
+    "before": "ccc61bbb42437f180ffb1d84e9e846e092db495d5c857ea610f67ac0ac38ebba",
+    "after": "93b0f9c747e30a09bc8c810ae0f9c336f7d7f1b39c5c584e1dfa2e4ef3e7097c",
+    "edits": [
+      [
+        63,
+        63,
+        "    # Qualification-only policy. Two views share one isolated CPU session\n    # and never leave the selected recording excerpt.\n    if os.getenv(\"THREADMARK_SEPARATION_VARIANT\")==\"consistency\":\n        from source_consistency import consistent,padded_view\n        trial=padded_view(audio)\n        if trial is not None:\n            padding,left=trial\n            first,second=separate_many([audio,padding])\n            output,_=consistent(audio,first,second[:,left:left+len(audio)])\n            return output\n"
+      ],
+      [
+        139,
+        140,
+        "    if gain <= 0:\n"
+      ],
+      [
+        142,
+        142,
+        "    if os.getenv(\"THREADMARK_SEPARATION_VARIANT\")==\"consistency\":\n        from source_consistency import fit\n        try:\n            aligned=fit(audio,output,independent=True)\n        except ValueError:\n            raise ReviewError(WEAK)\n    if np.std(audio-aligned.sum(axis=0))>0.65*rms:\n        raise ReviewError(WEAK)\n"
+      ]
+    ]
+  },
   "engine/run.py": {
     "before": "c59b0b424c1d5d637fb2838f732ff2d7db5c114d467669eb253b740a6e1e001d",
     "after": "23c7ee8f87e8c998e899335f7adc8061e62bf74a76bd515ee2fd7116fa1ef853",
@@ -84,6 +105,17 @@
         480,
         481,
         ""
+      ]
+    ]
+  },
+  "engine/source_consistency.py": {
+    "before": null,
+    "after": "e5457ad9bd4f435d3fd09fd2fb5c51313422f9b13ad4083afc2b95782896a64f",
+    "edits": [
+      [
+        0,
+        0,
+        "\"\"\"Two-view, mixture-constrained estimates for selected overlap review.\n\nThese are listening estimates only. Never modify the original audio or\nclaim that either track establishes a person's identity.\n\"\"\"\nimport numpy as np\n\n\ndef fit(audio, output, *, independent=False):\n    \"\"\"Orient source polarity and fit to the original mixture.\n\n    Common gain is the released policy. An independently scaled candidate\n    must reduce the residual materially and remain well conditioned.\n    \"\"\"\n    x=np.asarray(audio,dtype=np.float64)\n    signals=np.asarray(output,dtype=np.float64).copy()\n    if signals.shape!=(2,len(x)) or not np.isfinite(signals).all():\n        raise ValueError(\"Invalid separated output\")\n    polarity=np.sign(signals@x)\n    if (polarity==0).any():\n        raise ValueError(\"Uncorrelated separated output\")\n    signals*=polarity[:,None]\n    mixed=signals.sum(axis=0)\n    power=float(mixed@mixed)\n    if not np.isfinite(power) or power<=1e-16:\n        raise ValueError(\"Invalid separated estimate\")\n    common=float(x@mixed)/power\n    if not np.isfinite(common) or common<=0:\n        raise ValueError(\"Invalid mixture gain\")\n    baseline=signals*common\n    if not independent:\n        return baseline\n    gram=signals@signals.T\n    norm=np.sqrt(np.maximum(np.diag(gram),1e-16))\n    coherence=abs(float(gram[0,1]/(norm[0]*norm[1])))\n    if coherence>.60 or min(norm)<1e-8:\n        return baseline\n    try:\n        gains=np.linalg.solve(gram,signals@x)\n    except np.linalg.LinAlgError:\n        return baseline\n    if (not np.isfinite(gains).all() or\n            np.min(gains)<.35*common or np.max(gains)>2.8*common or\n            np.max(gains)>4*np.min(gains)):\n        return baseline\n    candidate=signals*gains[:,None]\n    prior=float(np.std(x-baseline.sum(axis=0)))\n    after=float(np.std(x-candidate.sum(axis=0)))\n    if (prior-after<.025*float(np.std(x)) or after>.85*prior):\n        return baseline\n    return candidate\n\n\ndef consistent(audio, first, second):\n    \"\"\"Return a two-view average only when each source independently recurs.\n\n    The views use different padding but exactly the same source time axis.\n    Reject swapped/duplicated voices, uncertain source identity, clipping,\n    and any candidate with worse mix reconstruction. A disagreement falls\n    back to the original separator output (not to an invented voice).\n    \"\"\"\n    try:\n        one=fit(audio,first,independent=True)\n        two=fit(audio,second,independent=True)\n    except ValueError:\n        return first,False\n    def unit(x):\n        z=x-x.mean(axis=1,keepdims=True)\n        return z/np.maximum(np.linalg.norm(z,axis=1,keepdims=True),1e-8)\n    scores=unit(one)@unit(two).T\n    direct=float(scores[0,0]+scores[1,1])\n    crossed=float(scores[0,1]+scores[1,0])\n    if abs(direct-crossed)<.65:\n        return first,False\n    if crossed>direct:\n        two=two[::-1];scores=scores[:,::-1]\n    if (min(scores[0,0],scores[1,1])<.78 or\n            max(abs(scores[0,1]),abs(scores[1,0]))>.52 or\n            any(abs(np.corrcoef(v)[0,1])>.60 for v in (one,two))):\n        return first,False\n    candidate=(one+two)*.5\n    residual=lambda y:float(np.std(audio-y.sum(axis=0)))\n    if (not np.isfinite(candidate).all() or\n            residual(candidate)>min(residual(one)+.015*np.std(audio),.65*np.std(audio)) or\n            np.max(np.abs(candidate))>4 or\n            min(np.std(candidate,axis=1))<.075*max(np.std(candidate,axis=1))):\n        return first,False\n    return candidate.astype(np.float32),True\n\n\ndef padded_view(audio):\n    \"\"\"Select a different native receptive-field alignment, not new speech.\"\"\"\n    if not 16000<=len(audio)<=11*16000:\n        return None\n    left,right=5600,10400\n    return np.pad(audio,(left,right)),left\n"
       ]
     ]
   },
