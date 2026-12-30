@@ -1,0 +1,80 @@
+name: Turbo context evaluation
+on:
+  push:
+    branches: [verify/threadmark-113-investigate]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 17
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [en, it, sk]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download, verify and unpack Threadmark 11.2
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.2/Threadmark-11.2-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == 'c65c3c0118deac95fdd526a63f5539d86abd8cd5ebeeffe7a98912142b9efb3c'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Count repeated passes and verify aligned coverage on synthetic test copies
+        working-directory: baseline/App
+        shell: python
+        env:
+          LOCALE: ${{ matrix.language }}
+        run: |
+          """Evaluate safer ways to limit redundant recognition on temporary fixtures only."""
+          import os,sys,time
+          from pathlib import Path
+          sys.path.insert(0,'../../speech')
+          from fixtures import models,test_set
+          from measure import APP,run
+          lang=os.environ["LOCALE"]
+          locale='en_us' if lang=='en' else lang+'_'+lang
+          models()
+          test_set(locale,135 if lang=='en' else 80,skip=0 if lang=='en' else 5)
+          path=APP/'engine/transcription_overlap.py'
+          s=path.read_text(encoding='utf8')
+          s=s.replace('        if not segments or missing_speech() or any(','''        gaps=missing_speech()
+                  print("WINDOW",start,stop,len(segments),gaps,round(max([w.end-w.start for seg in segments for w in (seg.words or [])] or [0]),1),
+                        round(min([w.start for seg in segments for w in (seg.words or [])] or [0]),2),
+                        round(max([w.end for seg in segments for w in (seg.words or [])] or [0]),2),
+                        [(round(x-start,2),round(y-start,2)) for x,y in (inside or [])][:8],file=__import__("sys").stderr)
+                  if not segments or gaps or any(''').replace('            segments, _ = model.transcribe(snippet, beam_size=3, **options)','''            print('RETRY',start,file=__import__("sys").stderr)
+                      segments, _ = model.transcribe(snippet, beam_size=3, **options)''')
+          src=Path('runtime/site/faster_whisper/transcribe.py')
+          f=src.read_text(encoding='utf8')
+          assert '            if seek > 0 or encoder_output is None:' in f
+          f=f.replace('            if seek > 0 or encoder_output is None:', '''            print("NATIVE",seek,segment_size,file=__import__("sys").stderr)
+                      if seek > 0 or encoder_output is None:''')
+          harness=Path('../../speech/measure.py').read_text(encoding='utf8')
+          harness=harness.replace('        events=', '''        for line in r.stderr.decode(errors='ignore').splitlines():
+                      if line.startswith(('WINDOW','RETRY','NATIVE')):print(line,flush=True)
+                  events=''')
+          scope={'__name__':'timing'}
+          exec(harness,scope)
+          for profile in ['stable','bounded']:
+              t=f
+              if profile=='bounded':
+                  t=f.replace('            if seek > 0 or encoder_output is None:', '''            if seek > 0 and segment_size <= 220: break
+                      if seek > 0 or encoder_output is None:''')
+              src.write_text(t,encoding='utf8')
+              path.write_text(s,encoding='utf8')
+              doc,r=scope['run'](profile,loc=locale,lang=lang,flags=('--detail','efficient'))
+              print("STATS",profile,"gaps",sum('Possible gap' in x['flags'] for x in doc['segments']),flush=True)
+          
