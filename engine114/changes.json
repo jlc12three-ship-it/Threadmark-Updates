@@ -1,229 +1,84 @@
 {
   "engine/checkpoints.py": {
     "before": "6398186fc16827546d25e6192b09cff513cd0649697f4735f956d22996e70eb2",
-    "after": "e723060e6744d0dd008127683fdc30b78035bf790831a08084a5825f5b5e3fe5",
+    "after": "ce3f676851cec1978b990093d1dc8e077841dbc6a68c7d729aa7a8f7ceff838f",
     "edits": [
       [
         77,
         77,
-        "        variant=os.getenv(\"THREADMARK_TURBO_VARIANT\",\"\")\n        if variant:\n            params.append(variant)\n"
+        "        if options.get(\"actual\") is not None:\n            params += [\"raw-coverage-v1\", options[\"actual\"]]\n"
       ],
       [
         89,
         90,
-        "        if not variant and code.name == \"transcription_overlap.py\" and decode.__name__ == \"decode_chunk\":\n"
-      ]
-    ]
-  },
-  "engine/inference.py": {
-    "before": "7906c74ce926c45bd47a765291f9a7a3db04cae715c82053eddaec7307fbdeb4",
-    "after": "e2ef7777aa07a46616e20e3358c98e26260988186c3848120cbf0c635c47df3a",
-    "edits": [
-      [
-        145,
-        145,
-        "        tm_frame_limit = 3000\n        tm_compact_disabled = False\n        tm_encoder_calls = 0\n        tm_encoder_frames = 0\n        tm_compact_calls = 0\n        tm_greedy_accepted = 0\n        tm_greedy_rejected = 0\n"
-      ],
-      [
-        154,
-        155,
-        "            # Exact byte reuse for independent beam choices. Never share\n            # decoder tokens, or an output from a different context length.\n            from turbo_experiment import active\n            experimental=bool(active(self))\n            original_shape=features.shape\n            if (self.tm_frame_limit < 3000 and original_shape[-1]==3000\n                    and original_shape[-2]==128):\n                import numpy as np\n                features=np.ascontiguousarray(features[...,:self.tm_frame_limit])\n"
-      ],
-      [
-        156,
-        157,
-        "            shape=features.shape[-2:]\n            single=features.ndim==2 or (features.ndim==3 and features.shape[0]==1)\n            if previous is not None and single and shape[0]==128 and (experimental or features.shape==(128,3000)):\n"
-      ],
-      [
-        158,
-        159,
-        "                    if (previous[0]==features.dtype and previous[1]==shape\n                            and previous[2]==features.tobytes()):\n"
-      ],
-      [
-        160,
-        161,
-        "                        # Retain the exact encoder for a possible third\n                        # independent decode; next different input evicts it.\n                        if experimental:\n                            self._single_clip=previous\n                        return previous[3]\n"
-      ],
-      [
-        164,
-        166,
-        "            encoded=super().encode(features)\n            self.tm_encoder_calls+=1\n            self.tm_encoder_frames+=int(features.shape[-1])\n            self.tm_compact_calls+=int(features.shape[-1]<3000)\n            if single and shape[0]==128 and (experimental or features.shape==(1,128,3000)):\n"
-      ],
-      [
-        167,
-        168,
-        "                    self._single_clip=(features.dtype,shape,features.tobytes(),encoded)\n"
+        "        if code.name == \"transcription_overlap.py\" and decode.__name__ == \"decode_chunk\" and options.get(\"actual\") is None:\n"
       ]
     ]
   },
   "engine/run.py": {
     "before": "c59b0b424c1d5d637fb2838f732ff2d7db5c114d467669eb253b740a6e1e001d",
-    "after": "23c7ee8f87e8c998e899335f7adc8061e62bf74a76bd515ee2fd7116fa1ef853",
+    "after": "b069b6a12d1cc2548c5836ca9430a2e5d455a1c874361f3fb211c482db7c676b",
     "edits": [
       [
-        325,
-        327,
-        "        from turbo_experiment import active\n        from transcription_overlap import window_plan\n        schedule=None\n        # Never evaluate silence using noise-treated or resampled audio.\n        if \"seams\" in active(model) and noise is None:\n            schedule=list(window_plan(0,duration,speech,audio=audio,activity=activity))\n        timer=DecoderClock(0,duration,speech,schedule=schedule)\n        for entry in decode_windows(source,model,0,duration,speech,activity=activity,schedule=schedule):\n"
-      ],
-      [
         340,
         340,
-        "        experimental = {key:getattr(model,\"tm_\"+name,0) for key,name in (\n            (\"encoderCalls\",\"encoder_calls\"),(\"encoderFrames\",\"encoder_frames\"),\n            (\"compactCalls\",\"compact_calls\"),(\"greedyAccepted\",\"greedy_accepted\"),\n            (\"greedyRejected\",\"greedy_rejected\"))}\n"
+        "        coverage_stats = {k:getattr(model,k,0) for k in (\"padded_gaps\",\"padding_saved\",\"aligned_retries\")}\n"
       ],
       [
         424,
         425,
-        "        \"parallel\": concurrent, \"parallelCheck\": verified is not None, \"threads\": THREADS, \"reusedEncodes\": reused, \"confirmedJoins\": confirmed, **experimental,\n"
-      ],
-      [
-        477,
-        478,
-        "    from speech_language import LANGUAGES, configure\n    parser.add_argument(\"--language\", choices=tuple(LANGUAGES), default=\"en\")\n"
-      ],
-      [
-        480,
-        481,
-        ""
-      ]
-    ]
-  },
-  "engine/speech_language.py": {
-    "before": "13b1dc668268b550c70734d33e9fa3a7a35f0c230ac162be41156eb1fb80d01f",
-    "after": "44198d8e5e08092dbbd9afc0107f8584c1da6efa9c8f99b060f93f663ebc7611",
-    "edits": [
-      [
-        3,
-        4,
-        "LANGUAGES = {\r\n    \"en\": \"English\", \"it\": \"Italiano\", \"sk\": \"Slovenčina\",\r\n    \"es\": \"Español\", \"fr\": \"Français\", \"de\": \"Deutsch\", \"pt\": \"Português\",\r\n}\r\n# Small Multilingual remains supported for the previously qualified Italian\r\n# path. New languages use the larger multilingual model by default.\r\nSMALL_LANGUAGES = frozenset({\"en\", \"it\"})\r\n"
-      ],
-      [
-        7,
-        7,
-        "    \"es\": \"sí si no claro vale verdad bien exacto gracias correcto entiendo cierto espera basta qué que quién quien cuándo cuando porqué porqué dónde donde nunca tampoco eh ah oh mh mm hola\",\r\n    \"fr\": \"oui non si bien vrai exact merci vraiment compris attends assez quoi qui quand pourquoi où jamais pas aussi hein eh ah oh mh mm salut\",\r\n    \"de\": \"ja nein klar genau stimmt danke richtig wirklich verstanden warte genug was wer wann warum wo nie nicht doch auch äh ah oh hm mm hallo\",\r\n    \"pt\": \"sim não nao claro certo bem exato obrigado obrigada verdade mesmo entendi espera chega quê que quem quando porquê porque onde nunca também né eh ah oh hm mm olá\",\r\n"
-      ],
-      [
-        13,
-        18,
-        "        raise ValueError(\"Choose a supported source language for this recording.\")\r\n    if language != \"en\" and (model not in MULTILINGUAL or\r\n                              (model == \"small\" and language not in SMALL_LANGUAGES)):\r\n        name = LANGUAGES[language]\r\n        small = \"Small Multilingual, \" if language in SMALL_LANGUAGES else \"\"\r\n        raise ValueError(f\"For {name} choose {small}Turbo or Full (including Compact models).\")\r\n"
-      ]
-    ]
-  },
-  "engine/stage_clock.py": {
-    "before": "bbbee1a8eb3ab5300a7ff92977a5bec6605e28968b72b500cb70ebf4dc870ac5",
-    "after": "3c45c6ee6eb1ab7dcc71bf8316aac2ca9e5c4487802ca132e030ed134aac0eb2",
-    "edits": [
-      [
-        59,
-        60,
-        "    def __init__(self, start, end, speech, *, clock=monotonic, schedule=None):\n"
-      ],
-      [
-        62,
-        64,
-        "        schedule=window_plan(start,end,speech) if schedule is None else schedule\n        planned=list(schedule)\n        self.remaining=iter(planned)\n        self.total=sum(inside is None or bool(inside) for _,_,inside in planned)\n"
+        "        \"parallel\": concurrent, \"parallelCheck\": verified is not None, \"threads\": THREADS, \"reusedEncodes\": reused, \"confirmedJoins\": confirmed, **coverage_stats,\n"
       ]
     ]
   },
   "engine/transcription_overlap.py": {
     "before": "d27e1134faa9e2fdeae987f5d15370e1301446ef66e22413cbe82196e1ade626",
-    "after": "a6d6156fd2fba8d0b22b65fbbafa4484c9bc0057e35137712acc4fa0ce345994",
+    "after": "7eb84cf49abff8096d3e7d82617507ddc67e7cb086d39bb2c42717eabb0aff3d",
     "edits": [
       [
-        454,
-        454,
-        "    from turbo_experiment import active, budget, confident\n    variant=active(model)\n"
+        448,
+        449,
+        "def read_words(audio, model, start, stop, inside, hotwords, beam, *, preview=None, actual=None):\n"
       ],
       [
-        455,
-        458,
-        "        # The released path uses a fixed, fully padded, aligned beam-2\n        # read. Experiments may reduce search or encoder context, but the\n        # original decoder retains the last word on a failed gate.\n"
-      ],
-      [
-        459,
-        468,
-        "        seconds=len(snippet)/SAMPLE_RATE\n        def aligned(width, compact):\n            pipeline=BatchedInferencePipeline(model)\n            with budget(model,seconds,compact):\n                segments,_=pipeline.transcribe(\n                    snippet,clip_timestamps=[{\"start\":0,\"end\":seconds}],vad_filter=False,\n                    beam_size=width,batch_size=1,without_timestamps=True,**options)\n                return list(segments)\n        def missing_speech(segments):\n"
-      ],
-      [
-        471,
-        477,
-        "            words=[dict(start=start+w.start,end=start+w.end)\n                   for segment in segments for w in (segment.words or ())]\n            last=stop if round(stop*SAMPLE_RATE)>=len(audio) else stop-OVERLAP/2\n            spans=[(max(a,start),min(b,last)) for a,b in inside if a<last and b>start]\n            return (not words or bool(speech_gaps(words,spans)) or\n"
-      ],
-      [
+        476,
         478,
-        484,
-        "        def invalid(segments):\n            return (not segments or missing_speech(segments) or any(\n                not seg.words or seg.compression_ratio>2.4 or seg.avg_logprob < -1\n                or seg.no_speech_prob>.6 or seg.words[-1].end>seconds+.2\n                for seg in segments))\n        compact=\"compact\" in variant\n        greedy=\"greedy\" in variant and hasattr(model,\"tm_greedy_accepted\")\n        try:\n            segments=aligned(1 if greedy else 2,compact)\n            if greedy:\n                if not invalid(segments) and confident(segments):\n                    model.tm_greedy_accepted+=1\n                else:\n                    model.tm_greedy_rejected+=1\n                    segments=aligned(2,False)\n            elif compact and hasattr(model,\"tm_frame_limit\") and not model.tm_compact_disabled and seconds<=24:\n                if invalid(segments) or not confident(segments):\n                    segments=aligned(2,False)\n        except (RuntimeError,ValueError,MemoryError,IndexError):\n            # Only experimental calls get a full-context retry. Ignore no\n            # errors in the ordinary released path.\n            if not variant:\n                raise\n            if hasattr(model,\"tm_compact_disabled\"):\n                model.tm_compact_disabled=True\n            segments=aligned(2,False)\n        if invalid(segments):\n            segments,_=model.transcribe(snippet,beam_size=3,**options)\n"
+        "            # Preserve all model-quality checks. A padded VAD interval can\n            # manufacture a two-second gap out of brief actual speech. Only\n            # skip that expensive retry when unpadded activity confirms\n            # coverage and there is no substantial isolated uncovered reply.\n            suspicious = not words or any(w[\"end\"]-w[\"start\"]>3.5 for w in words)\n            gap = bool(speech_gaps(words, spans))\n            if gap:\n                model.padded_gaps = getattr(model, \"padded_gaps\", 0) + 1\n            if suspicious or not gap or actual is None:\n                return suspicious or gap\n            live = [(max(a,start),min(b,last)) for a,b in actual if a < last and b > start]\n            if not live or speech_gaps(words,live):\n                return True\n            for a,b in live:\n                # A separate short utterance must not be hidden by the\n                # aggregated 2s gap threshold. Require overlapping words.\n                if b-a >= .55 and not any(min(w[\"end\"]+.15,b)-max(w[\"start\"]-.15,a) >= .1 for w in words):\n                    return True\n            model.padding_saved = getattr(model,\"padding_saved\",0) + 1\n            return False\n"
       ],
       [
-        485,
-        486,
-        "                segments=_confirmed_retry(segments,model,start,stop,preview)\n"
+        483,
+        483,
+        "            model.aligned_retries = getattr(model,\"aligned_retries\",0) + 1\n"
       ],
       [
-        487,
-        488,
-        "        seconds=len(snippet)/SAMPLE_RATE\n        if \"compact\" in variant and seconds<=24 and hasattr(model,\"tm_frame_limit\"):\n            try:\n                with budget(model,seconds,True):\n                    segments,_=model.transcribe(snippet,beam_size=beam,**options)\n                    segments=list(segments)\n            except (RuntimeError,ValueError,MemoryError,IndexError):\n                model.tm_compact_disabled=True\n                segments,_=model.transcribe(snippet,beam_size=beam,**options)\n        else:\n            segments,_=model.transcribe(snippet,beam_size=beam,**options)\n"
+        703,
+        704,
+        "def decode_chunk(audio, model, start, stop, inside, hotwords, side=\"mix\", *, preview=None, actual=None):\n"
       ],
       [
-        749,
-        750,
-        "def window_plan(start, end, speech, *, audio=None, activity=None):\n"
-      ],
-      [
-        753,
-        753,
-        "        safe=None\n        if audio is not None and stop<end:\n            from turbo_experiment import seam\n            safe=seam(audio,activity,start+STEP,stop-.25,end)\n            if safe is not None:\n                stop=safe\n"
-      ],
-      [
-        764,
-        765,
-        "        start = safe if safe is not None else start+STEP\n"
-      ],
-      [
-        771,
-        772,
-        "def decode_windows(audio, model, start, end, speech=None, hotwords=\"\", side=\"mix\", *, activity=None, schedule=None):\n"
+        705,
+        705,
+        "    if actual is not None:\n        options[\"actual\"] = actual\n"
       ],
       [
         774,
-        775,
-        "    plan = iter(window_plan(start, end, speech) if schedule is None else schedule)\n"
-      ]
-    ]
-  },
-  "engine/turbo_experiment.py": {
-    "before": null,
-    "after": "287291434fe3d6dd3217c30759dac906f5251a5576d0b47a2e0b7ad800e82e58",
-    "edits": [
-      [
-        0,
-        0,
-        "\"\"\"Measure alternative recognition policies without changing released jobs.\n\nAll policies are opt-in in qualification. A failed confidence or alignment\ngate reverts to the existing complete decoder. No audio or words are logged.\n\"\"\"\nfrom bisect import bisect_right\nfrom contextlib import contextmanager\nfrom math import ceil\nimport os\nimport numpy as np\n\n\ndef active(model):\n    if (os.getenv(\"THREADMARK_DETAIL\") != \"efficient\"\n            or os.getenv(\"THREADMARK_MODEL_ID\") not in (\"turbo\", \"turbo-int8\")\n            or os.getenv(\"THREADMARK_CPU_MODE\") == \"quiet\"\n            or getattr(getattr(model, \"model\", None), \"device\", None) != \"cpu\"\n            or getattr(getattr(model, \"model\", None), \"n_mels\", None) != 128):\n        return frozenset()\n    value=os.getenv(\"THREADMARK_TURBO_VARIANT\",\"\")\n    allowed={\"compact\",\"greedy\",\"seams\"}\n    return frozenset(value.split(\"+\")) & allowed\n\n\ndef frames_for(seconds):\n    \"\"\"Leave at least four seconds of original padded context.\n\n    CT2 supports variable encoder time; choose even hundreds of input\n    frames and at least 12 seconds so positional and alignment limits are\n    satisfied. Never shorten a >24-second clip.\n    \"\"\"\n    if not 0 < seconds <= 24:\n        return 3000\n    return min(3000,max(1200,100*ceil(seconds+4)))\n\n\n@contextmanager\ndef budget(model, seconds, enabled):\n    \"\"\"Local to this decoder call, including lazy native generators.\"\"\"\n    if not enabled or not hasattr(model, \"tm_frame_limit\") or model.tm_compact_disabled:\n        yield False\n        return\n    limit=frames_for(seconds)\n    if limit == 3000:\n        yield False\n        return\n    original=model.tm_frame_limit\n    model.tm_frame_limit=limit\n    try:\n        yield True\n    finally:\n        model.tm_frame_limit=original\n\n\ndef confident(segments):\n    \"\"\"A greedy read earns acceptance only with strong independent alignment.\"\"\"\n    if not segments or any(not s.words or s.avg_logprob < -.60 or\n                           s.no_speech_prob > .35 or s.compression_ratio > 2.15\n                           for s in segments):\n        return False\n    words=[w for s in segments for w in s.words]\n    probability=np.asarray([float(w.probability) for w in words])\n    if not len(probability) or not np.isfinite(probability).all():\n        return False\n    return (float(probability.mean()) >= .86 and\n            int(np.count_nonzero(probability < .35)) <= max(1,len(words)//40))\n\n\ndef seam(audio, activity, earliest, latest, end):\n    \"\"\"Move a cut only inside a substantial detector-and-waveform quiet gap.\n\n    No time compression. The two adjacent windows meet at the same sample.\n    If a safe seam is absent, keep the original full overlapping window.\n    \"\"\"\n    if not activity or latest >= end-7.5:\n        return None\n    i=max(0,bisect_right(activity,earliest,key=lambda row:row[1])-1)\n    gaps=[]\n    for j in range(i,len(activity)-1):\n        a,b=activity[j][1],activity[j+1][0]\n        if a > latest:\n            break\n        lo,hi=max(earliest,a+.42),min(latest,b-.42)\n        if hi < lo or b-a < .95:\n            continue\n        # Prefer the latest defensible cut, to maximise acoustic coverage.\n        point=round(hi*16000)/16000\n        region=audio[round((point-.38)*16000):round((point+.38)*16000)]\n        if (len(region)==round(.76*16000) and\n                np.max(np.abs(region),initial=0) < .008 and\n                float(np.mean(region*region)) < 2.5e-6):\n            gaps.append(point)\n    return max(gaps,default=None)\n"
-      ]
-    ]
-  },
-  "web/app.js": {
-    "before": "11601869af9d4ee167708913072982cb9b5a97465780b128e599edc69fdfd1f4",
-    "after": "05c8da0d4c6e0ccceca87646ad0a9b2b4bb12c98ac184abe4718be8cfd610c66",
-    "edits": [
-      [
-        18,
-        19,
-        "    (!id.endsWith(\".en\") && !(![\"en\", \"it\"].includes(language) && id === \"small\"));\n"
+        774,
+        "    def coverage(a,b):\n        if (activity is None or side != \"mix\" or\n            os.getenv(\"THREADMARK_COVERAGE_TRIAL\") != \"raw\" or not efficient(model)):\n            return {}\n        first=bisect_right(activity,a,key=lambda pair:pair[1])\n        last=bisect_left(activity,b,lo=first,key=lambda pair:pair[0])\n        return {\"actual\":activity[first:last]}\n"
       ],
       [
-        20,
-        21,
-        "const speechLanguages = {\n  en: \"English\", it: \"Italian · Italiano\", sk: \"Slovak · Slovenčina\",\n  es: \"Spanish · Español\", fr: \"French · Français\",\n  de: \"German · Deutsch\", pt: \"Portuguese · Português\",\n};\n"
+        793,
+        794,
+        "                        buffered = decode_chunk(audio, model, *following, hotwords, side, **coverage(*following[:2]))\n"
       ],
       [
-        225,
-        226,
-        "      if (english && !hint.hidden) hint.textContent = \"Small Multilingual is a lighter option for English and Italian. Use Turbo for the other supported languages.\";\n"
+        796,
+        797,
+        "                                          preview=preview, next_window=following, **coverage(start,stop))\n"
       ],
       [
-        229,
-        230,
-        "          (language.value === \"it\" ? \"Italian stays in the original language. \" : \"Choose Turbo or Full. Speech stays in the original language. \") +\n"
+        798,
+        799,
+        "                words, cuts = decode_chunk(audio, model, start, stop, inside, hotwords, side, **coverage(start,stop))\n"
       ]
     ]
   }
