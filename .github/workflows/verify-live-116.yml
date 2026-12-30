@@ -1,0 +1,44 @@
+name: Verify public Threadmark 11.6 update
+on:
+  push:
+    branches: [verify/threadmark-11.6-live]
+permissions:
+  contents: read
+jobs:
+  verify-release:
+    runs-on: windows-2022
+    timeout-minutes: 22
+    env:
+      EXPECTED_FOURTH: 'c39b6a12c40d7783f2cf3bf9b175f46df435521060fe8fd9c37e2f70f58cc0d1'
+      EXPECTED_THIRD: 'edae4fd52cc4434cae9692004d69eebab052195173f6bac25750636ab102e0a5'
+      EXPECTED_NEXT: 'b022ecabe31aa8eadfeabc2b0b085580a8f520abe58b14ea7e40459905619925'
+      EXPECTED_DELTA: '3abbb7ff50f8a93847b35f859a0b2ef1b620cc081b2223d9228754b21db932d5'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download, verify and unpack Threadmark 11.2
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.2/Threadmark-11.2-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == 'c65c3c0118deac95fdd526a63f5539d86abd8cd5ebeeffe7a98912142b9efb3c'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Verify signed notices, automatic upgrade and a second launch from the original shortcut
+        run: |
+          Copy-Item verify_live_116.py toolbox/infrastructure/verify_live_116.py
+          python -B -X utf8 -u toolbox/infrastructure/verify_live_116.py
