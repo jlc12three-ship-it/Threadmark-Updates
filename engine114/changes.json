@@ -1,4 +1,15 @@
 {
+  "Notices/Rapid-Model.txt": {
+    "before": null,
+    "after": "032e60f050e4f781a3bdf67b535536926d0f27be04206f129a4bdb46e34a1b55",
+    "edits": [
+      [
+        0,
+        0,
+        "Rapid optional local recogniser\nNVIDIA Parakeet TDT 0.6B v3 (2025), CC BY 4.0\nhttps://huggingface.co/nvidia/parakeet-tdt-0.6b-v3\nONNX export and INT8 quantisation by the sherpa-onnx project.\nhttps://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models\nhttps://creativecommons.org/licenses/by/4.0/\nThe optional download is verified against pinned publisher checksums. Threadmark adapts native token timestamps and joins, and does not redistribute the underlying model weights in its installer.\n"
+      ]
+    ]
+  },
   "desktop_check.py": {
     "before": "9d84dc41da2db332263f1aab5f2fd423ebf5435d4157cfe097f9526e5b85ab0d",
     "after": "5cefda9db8cd8638ae6d47f0afb8e99bf284d7004ae14bcd72d4b39cf9f0d1bf",
@@ -15,6 +26,22 @@
       ]
     ]
   },
+  "engine/checkpoints.py": {
+    "before": "6398186fc16827546d25e6192b09cff513cd0649697f4735f956d22996e70eb2",
+    "after": "99197dd8d23f520266b40cf65376afff49357c99eaad3b70934012062eed81ef",
+    "edits": [
+      [
+        77,
+        77,
+        "        if options.get(\"actual\") is not None:\n            params.extend([\"native-activity-v1\",options[\"actual\"]])\n"
+      ],
+      [
+        89,
+        90,
+        "        if code.name == \"transcription_overlap.py\" and decode.__name__ == \"decode_chunk\" and options.get(\"actual\") is None:\n"
+      ]
+    ]
+  },
   "engine/dominant_voice.py": {
     "before": null,
     "after": "33a208bf09eab1c401e5d58f4e454f8b91a9db7e1b36992ec4589016795de1a4",
@@ -26,14 +53,106 @@
       ]
     ]
   },
+  "engine/inference.py": {
+    "before": "7906c74ce926c45bd47a765291f9a7a3db04cae715c82053eddaec7307fbdeb4",
+    "after": "34303300adca38da346beaee45d18e4797e0569422bb802b551558d627d3f632",
+    "edits": [
+      [
+        18,
+        19,
+        "    if model in (\"turbo\", \"turbo-int8\", \"large-v3\", \"large-v3-int8\", \"small\", \"rapid\"):\n"
+      ],
+      [
+        181,
+        182,
+        "    if (args.model not in (\"turbo\", \"turbo-int8\", \"rapid\") or _logical_cpus() < 4\n"
+      ]
+    ]
+  },
+  "engine/model_cache.py": {
+    "before": "c3cccda2ba5052bc87d2380255e1b0417d2ce56f09b73958237dfd08f8f397c5",
+    "after": "42d47a2b5acced1b7921154da6c9fc8f6ed36e1b16760a51e39f1d4aa79c5b11",
+    "edits": [
+      [
+        183,
+        183,
+        "        if group==\"rapid\":\n            from rapid_install import SPEC\n            loaded[group]=root/group\n            needed.append((loaded[group],SPEC))\n            continue\n"
+      ],
+      [
+        211,
+        212,
+        "        if spec.get(\"group\")==\"rapid\":\n            from rapid_install import install as install_rapid\n            install_rapid(target,spec,report)\n        else:\n            install(target, spec, report)\n"
+      ]
+    ]
+  },
+  "engine/models.json": {
+    "before": "3fa6bcaddc2a25a78b8ce15ecc68ae9f5ad3826acb20f6c8d4f2c71a2cceef57",
+    "after": "6bfe5b632cda1b2156ee9eb8643af5cb19090a3876413ec43a493234f45b3254",
+    "edits": [
+      [
+        193,
+        193,
+        "  },\n  \"rapid\": {\n    \"encoder.int8.onnx\": {\n      \"size\": 42455691,\n      \"sha256\": \"d3b34b1c10a55f1346d8d7d9ab20e162ecda65dc128c3eb46cc80580d5e126ec\"\n    },\n    \"encoder.int8.weights\": {\n      \"size\": 610897920,\n      \"sha256\": \"20ae5418d9d0a91e0ebe711d1c308dc01b63995aa7e46da42ab2b4e53106e98f\"\n    },\n    \"decoder.int8.onnx\": {\n      \"size\": 11845274,\n      \"sha256\": \"0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5\"\n    },\n    \"joiner.int8.onnx\": {\n      \"size\": 6355277,\n      \"sha256\": \"cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98\"\n    },\n    \"tokens.txt\": {\n      \"size\": 93939,\n      \"sha256\": \"d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d\"\n    }\n"
+      ]
+    ]
+  },
+  "engine/rapid_backend.py": {
+    "before": null,
+    "after": "63902d4f009c70ad0b1373ba357a4efa4d3e18893f56f8ad81e2c2e541f2c50e",
+    "edits": [
+      [
+        0,
+        0,
+        "\"\"\"Optional local multilingual FastConformer-TDT recognition.\n\nNVIDIA parakeet-tdt-0.6b-v3, exported/quantised by sherpa-onnx, CC BY 4.0.\nOnly verified model files from the existing local model cache are loaded.\nThe token-duration output provides real native acoustic timestamps. No\ntranslation, network inference, synthetic word times or speaker ID claims.\n\"\"\"\nimport math\nimport re\nimport unicodedata\nfrom difflib import SequenceMatcher\nfrom types import SimpleNamespace as NS\nfrom pathlib import Path\nimport numpy as np\n\nRATE=16000\nMODEL_FILES=(\"encoder.int8.onnx\",\"decoder.int8.onnx\",\"joiner.int8.onnx\",\"tokens.txt\",\"encoder.int8.weights\")\n\nclass AlignmentError(ValueError):\n    pass\n\ndef lexical(text):\n    return re.findall(r\"[^\\W_]+\",unicodedata.normalize(\"NFKC\",text).casefold())\n\ndef aligned(result,seconds):\n    \"\"\"Conserve every native lexical token and use only its reported clock.\"\"\"\n    tok=list(result.tokens)\n    starts=list(result.timestamps)\n    duration=list(result.durations)\n    logp=list(result.ys_log_probs)\n    if not tok and not result.text.strip():\n        return []\n    if not len(tok)==len(starts)==len(duration)==len(logp) or not tok:\n        raise AlignmentError(\"Incomplete native timing\")\n    strs=[t.replace(\"▁\",\" \") for t in tok]\n    joined=\"\".join(strs)\n    if lexical(joined)!=lexical(result.text):\n        raise AlignmentError(\"Native token and transcript disagreement\")\n    char_token=[i for i,t in enumerate(strs) for _ in t]\n    groups=[]\n    # A rare multiword token shares one acoustic duration. Keep it as a\n    # single timed phrase rather than fabricate separate subword timings.\n    for match in re.finditer(r\"\\S+\",joined):\n        ids=sorted(set(char_token[match.start():match.end()]))\n        if groups and ids[0]==groups[-1][2][-1]:\n            a,_,old=groups.pop()\n            groups.append((a,match.end(),sorted(set(old+ids))))\n        else:\n            groups.append((match.start(),match.end(),ids))\n    rows=[]\n    for j,(left,right,ids) in enumerate(groups):\n        text=joined[left:right].strip()\n        if not all(math.isfinite(starts[i]) and math.isfinite(duration[i]) and math.isfinite(logp[i]) for i in ids):\n            raise AlignmentError(\"Nonfinite native timing\")\n        a=max(0.,starts[ids[0]])\n        if a>seconds:\n            if a>seconds+.16:raise AlignmentError(\"Native timing beyond clip\")\n            a=max(0.,seconds-.01)\n        b=max(starts[i]+max(0.,duration[i]) for i in ids)\n        following=starts[groups[j+1][2][0]] if j+1<len(groups) else seconds\n        if following<a-.02:raise AlignmentError(\"Native timing reverses\")\n        b=min(seconds,max(a,following),max(b,a+.04))\n        if b<a or b-a>3.5:raise AlignmentError(\"Invalid native word duration\")\n        probability=math.exp(sum(min(0.,logp[i]) for i in ids)/len(ids))\n        rows.append(dict(text=(\" \" if rows else \"\")+text,start=round(a,3),end=round(b,3),\n                         probability=round(probability,3)))\n    if lexical(\"\".join(w[\"text\"] for w in rows))!=lexical(result.text):\n        raise AlignmentError(\"Native text reconstruction disagrees\")\n    return rows\n\nclass RapidModel:\n    native_rapid=True\n    model=NS(device=\"cpu\",n_mels=0)\n\n    def __init__(self,path,threads):\n        import sherpa_onnx\n        self.path=Path(path);self.threads=threads\n        a,b,c,d=[str(self.path/name) for name in MODEL_FILES[:4]]\n        self.native=sherpa_onnx.OfflineRecognizer.from_transducer(\n            encoder=a,decoder=b,joiner=c,tokens=d,model_type=\"nemo_transducer\",\n            num_threads=threads,feature_dim=128,decoding_method=\"greedy_search\",provider=\"cpu\")\n        self.fallback=None\n        self.checked_fallback=False\n        self.native_windows=0\n        self.alignment_retries=0\n        self.fallback_windows=0\n        self.gap_checks=0\n\n    def _read(self,samples):\n        x=np.asarray(samples,dtype=np.float32)\n        if not len(x) or not np.isfinite(x).all():\n            return []\n        self.native_windows+=1\n        stream=self.native.create_stream()\n        stream.accept_waveform(RATE,x)\n        self.native.decode_stream(stream)\n        return aligned(stream.result,len(x)/RATE)\n\n    @staticmethod\n    def _shift(words,offset):\n        return [dict(w,start=round(w[\"start\"]+offset,3),end=round(w[\"end\"]+offset,3)) for w in words]\n\n    def _shorter(self,samples):\n        \"\"\"One different, overlapping partition to repair an unstable alignment.\"\"\"\n        length=len(samples)/RATE\n        if length<4:raise AlignmentError(\"Short clip alignment unavailable\")\n        from transcription_overlap import join_windows\n        from audit_speech import detect_speech\n        spans=detect_speech(samples,padding=0)\n        gaps=[(b+c)/2 for (_,b),(c,_) in zip(spans,spans[1:]) if c-b>=.2 and .3*length<(b+c)/2<.7*length]\n        point=min(gaps,key=lambda p:abs(p-length/2)) if gaps else length/2\n        left=max(0.,point-1.5);right=min(length,point+1.5)\n        first=self._read(samples[:round(right*RATE)])\n        second=self._shift(self._read(samples[round(left*RATE):]),round(left*RATE)/RATE)\n        a,b,_=join_windows(first,second,left,right,spans)\n        return a+b\n\n    def _whisper(self):\n        if not self.checked_fallback:\n            self.checked_fallback=True\n            # Do not silently download a second, much larger model. Only\n            # use an already verified local Turbo/Compact installation.\n            from model_cache import installed\n            from inference import _available_bytes\n            if _available_bytes()<3*1024**3:return None\n            cache=self.path.parent\n            for name in (\"turbo-int8\",\"turbo\"):\n                folder=installed(cache,name)\n                if folder:\n                    from faster_whisper import WhisperModel\n                    try:\n                        self.fallback=WhisperModel(str(folder),device=\"cpu\",compute_type=\"int8\",\n                            cpu_threads=self.threads,local_files_only=True)\n                    except (RuntimeError,OSError,ValueError,MemoryError):\n                        self.fallback=None\n                    break\n        return self.fallback\n\n    def alternate(self,samples,language,**opts):\n        \"\"\"An independent full Turbo reading if already available; otherwise a shorter native view.\"\"\"\n        model=self._whisper()\n        if model is not None:\n            segments,_=model.transcribe(samples,language=language,task=\"transcribe\",\n                word_timestamps=True,temperature=0.,condition_on_previous_text=False,\n                beam_size=3,hotwords=opts.get(\"hotwords\"))\n            self.fallback_windows+=1\n            return [dict(text=w.word,start=round(w.start,3),end=round(w.end,3),\n                        probability=round(float(w.probability),3))\n                    for s in segments for w in (s.words or ())]\n        self.alignment_retries+=1\n        return self._shorter(samples)\n\n    def transcribe(self,samples,language=\"en\",**opts):\n        \"\"\"Compatibility adapter for original window joins and read-only review.\"\"\"\n        try:\n            words=self._read(samples)\n        except AlignmentError:\n            self.alignment_retries+=1\n            try:\n                words=self._shorter(samples)\n            except AlignmentError:\n                try:\n                    words=self.alternate(samples,language,**opts)\n                except AlignmentError as exc:\n                    raise ValueError(\"Rapid could not validate word timing in this section. Try Turbo for this recording.\") from exc\n        if not words:return iter(()),NS(language=\"automatic\")\n        text=\"\".join(w[\"text\"] for w in words)\n        # Native probabilities are model confidence, not a calibrated\n        # numerical guarantee of accuracy. Use the same visible review flags.\n        import zlib\n        data=text.encode(\"utf8\")\n        score=sum(math.log(max(w[\"probability\"],1e-6)) for w in words)/len(words)\n        segment=NS(words=[NS(word=w[\"text\"],start=w[\"start\"],end=w[\"end\"],probability=w[\"probability\"]) for w in words],\n                   text=text,avg_logprob=score,no_speech_prob=0.,compression_ratio=len(data)/max(1,len(zlib.compress(data))))\n        return iter((segment,)),NS(language=\"automatic\")\n\n    def check_gap(self,audio,start,stop,words,activity,hotwords):\n        \"\"\"Repair only a demonstrably missed active span, never padding alone.\"\"\"\n        from audit_speech import speech_gaps\n        from speech_language import current\n        if activity is None:return words\n        last=stop if round(stop*RATE)>=len(audio) else max(start,stop-2.5)\n        live=[(max(start,a),min(last,b)) for a,b in activity if a<last and b>start]\n        if not live:return words\n        gaps=speech_gaps(words,live)\n        if not gaps:return words\n        self.gap_checks+=1\n        x=audio[round(start*RATE):round(stop*RATE)]\n        try:\n            trial=self._shift(self.alternate(x,current(),hotwords=hotwords or None),start)\n        except (AlignmentError,RuntimeError,MemoryError,ValueError,OSError):\n            return words\n        # An alternative must retain most words and explain more detected\n        # speech. Never delete an understood passage based on confidence.\n        old=lexical(\"\".join(w[\"text\"] for w in words));new=lexical(\"\".join(w[\"text\"] for w in trial))\n        matched=sum(m.size for m in SequenceMatcher(None,old,new,autojunk=False).get_matching_blocks())\n        if len(new)<len(old) or (old and matched!=len(old)):return words\n        if sum(b-a for a,b in speech_gaps(trial,live))>=sum(b-a for a,b in gaps)-.6:return words\n        for w in trial:w[\"check_text\"]=True\n        return trial\n"
+      ]
+    ]
+  },
+  "engine/rapid_install.py": {
+    "before": null,
+    "after": "709e35991e58a84ae45ff037e6d04d9ced739c2f25c9eea9a2f0428ee194b44b",
+    "edits": [
+      [
+        0,
+        0,
+        "\"\"\"Verified, one-download installation of the optional CPU Rapid model.\"\"\"\nfrom pathlib import Path\nimport os,shutil,tarfile,tempfile,secrets\nARCHIVE=\"sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2\"\nSPEC=dict(url=\"https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/\"+ARCHIVE,\n          size=488140948,sha256=\"45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d\",\n          group=\"rapid\")\nFILES={\n    \"encoder.int8.onnx\":(42455691,\"d3b34b1c10a55f1346d8d7d9ab20e162ecda65dc128c3eb46cc80580d5e126ec\"),\n    \"encoder.int8.weights\":(610897920,\"20ae5418d9d0a91e0ebe711d1c308dc01b63995aa7e46da42ab2b4e53106e98f\"),\n    \"decoder.int8.onnx\":(11845274,\"0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5\"),\n    \"joiner.int8.onnx\":(6355277,\"cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98\"),\n    \"tokens.txt\":(93939,\"d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d\"),\n}\ndef install(destination,spec,report):\n    from model_cache import fetch,valid\n    destination=Path(destination);parent=destination.parent\n    parent.mkdir(parents=True,exist_ok=True)\n    # Budget exact compressed archive and extracted files plus a small\n    # bounded filesystem margin. Never alter existing projects.\n    if shutil.disk_usage(parent).free<SPEC[\"size\"]+sum(n for n,_ in FILES.values())+32*1024**2:\n        raise ValueError(\"Rapid needs about 1.2 GB of temporary free space for its first verified download.\")\n    if destination.is_symlink() or destination.resolve()!=destination.absolute():\n        raise ValueError(\"Choose a local Threadmark model cache.\")\n    with tempfile.TemporaryDirectory(dir=parent,prefix=\".rapid-fetch-\") as d:\n        base=Path(d);archive=base/\"archive\";stage=base/\"verified\";stage.mkdir()\n        fetch(archive,spec,report)\n        seen=set()\n        with tarfile.open(archive,\"r:bz2\") as z:\n            for member in z:\n                name=Path(member.name).name\n                if name not in FILES:continue\n                size,digest=FILES[name]\n                if name in seen or not member.isfile() or member.size!=size:\n                    raise ValueError(\"Unexpected Rapid model archive member.\")\n                with z.extractfile(member) as source,(stage/name).open(\"xb\") as dest:\n                    shutil.copyfileobj(source,dest,1024**2)\n                    dest.flush();os.fsync(dest.fileno())\n                if not valid(stage/name,size,digest):\n                    raise ValueError(\"Rapid model failed integrity validation.\")\n                seen.add(name)\n        if seen!=set(FILES):raise ValueError(\"Rapid model archive is incomplete.\")\n        held=None\n        if destination.exists():\n            # Keep the old cache intact if publication is interrupted.\n            if all(valid(destination/name,*values) for name,values in FILES.items()):\n                return\n            held=parent/(\".held-rapid-\"+secrets.token_hex(6))\n            destination.rename(held)\n        try:\n            stage.rename(destination)\n        except OSError:\n            if held is not None and not destination.exists():held.rename(destination)\n            raise\n"
+      ]
+    ]
+  },
+  "engine/recheck.py": {
+    "before": "f92a2a97a6dcda00c12d861725edae49f5f5e3d232089cfc7b0e4941c38dd44d",
+    "after": "856591792f0e68ed059ae932f25fa70c9ab10d8b9b0f5de76b4a997c4eb8f342",
+    "edits": [
+      [
+        17,
+        18,
+        "    if model not in {\"base.en\", \"small.en\", \"small\", \"turbo\", \"large-v3\", \"turbo-int8\", \"large-v3-int8\", \"rapid\"}:\n"
+      ]
+    ]
+  },
+  "engine/recording.py": {
+    "before": "9875b9f84172ed5bb01ef8cd8c14576f6b7ca9597b88f12fa88be36b017bd47c",
+    "after": "1721df52445ff0ceeea62eaee63378b1ef11138861539c0e1cc771cc761bfd63",
+    "edits": [
+      [
+        117,
+        117,
+        "    if Path(path).name==\"rapid\":\n        from rapid_backend import RapidModel\n        notify(\"cpu\")\n        return RapidModel(path,threads),\"CPU Rapid TDT\"\n"
+      ]
+    ]
+  },
   "engine/run.py": {
     "before": "c59b0b424c1d5d637fb2838f732ff2d7db5c114d467669eb253b740a6e1e001d",
-    "after": "4e35ddadb5d0b089564b1ac3b8d5845cb5896999e112ac5fe27c20605d857dc0",
+    "after": "a6a8942b62ff20a9dc9764792d4b18ed37dc4d86963e7ef88f36914f867aa71a",
     "edits": [
       [
         108,
         108,
         "    if labeler is label_turns and not count:\n        from speaker_count import choose\n        try:\n            estimate=choose(audio,turns,indices,vectors,voice)\n        except (RuntimeError,ValueError,OSError,MemoryError):\n            estimate=None\n        if estimate is not None:\n            count=estimate[\"estimated\"]\n            if profiles is not None:profiles[\"speakerCount\"]=estimate\n    if labeler is label_turns and not count and profiles is not None:\n        from dominant_voice import propose as dominant\n        try:\n            proposal=dominant(audio,turns,indices,vectors,voice,models.parent)\n        except (RuntimeError,ValueError,OSError,MemoryError):\n            proposal=None\n        if proposal is not None:profiles[\"dominantCore\"]=proposal\n"
+      ],
+      [
+        340,
+        340,
+        "        rapid_stats={k:getattr(model,k,0) for k in (\"native_windows\",\"alignment_retries\",\"fallback_windows\",\"gap_checks\")} if args.model==\"rapid\" else {}\n"
       ],
       [
         392,
@@ -46,6 +165,16 @@
         "    if args.speakers != 1 and profiles.get(\"speakerCount\"):\n        result[\"evidence\"][\"speakerCount\"]=profiles[\"speakerCount\"]\n    if args.speakers != 1 and profiles.get(\"dominantCore\"):\n        result[\"evidence\"][\"dominantVoice\"]={k:v for k,v in profiles[\"dominantCore\"].items() if k!=\"ranges\"}\n"
       ],
       [
+        424,
+        425,
+        "        \"parallel\": concurrent, \"parallelCheck\": verified is not None, \"threads\": THREADS, \"reusedEncodes\": reused, \"confirmedJoins\": confirmed, **rapid_stats,\n"
+      ],
+      [
+        475,
+        476,
+        "    parser.add_argument(\"--model\", required=True, choices=[\"base.en\", \"small.en\", \"small\", \"turbo\", \"large-v3\", \"turbo-int8\", \"large-v3-int8\", \"rapid\"])\n"
+      ],
+      [
         477,
         478,
         "    from speech_language import LANGUAGES, configure\n    parser.add_argument(\"--language\", choices=tuple(LANGUAGES), default=\"en\")\n"
@@ -54,6 +183,11 @@
         480,
         481,
         ""
+      ],
+      [
+        496,
+        496,
+        "        if args.model==\"rapid\":result[\"evidence\"][\"recognitionLanguage\"]=\"automatic\"\n"
       ]
     ]
   },
@@ -70,22 +204,43 @@
   },
   "engine/speech_language.py": {
     "before": "13b1dc668268b550c70734d33e9fa3a7a35f0c230ac162be41156eb1fb80d01f",
-    "after": "44198d8e5e08092dbbd9afc0107f8584c1da6efa9c8f99b060f93f663ebc7611",
+    "after": "7989fca50fd8f15629c5e54323211d23fc80d24e732d97adfa3ec0c3fde6b3c3",
     "edits": [
       [
-        3,
-        4,
-        "LANGUAGES = {\r\n    \"en\": \"English\", \"it\": \"Italiano\", \"sk\": \"Slovenčina\",\r\n    \"es\": \"Español\", \"fr\": \"Français\", \"de\": \"Deutsch\", \"pt\": \"Português\",\r\n}\r\n# Small Multilingual remains supported for the previously qualified Italian\r\n# path. New languages use the larger multilingual model by default.\r\nSMALL_LANGUAGES = frozenset({\"en\", \"it\"})\r\n"
+        0,
+        33,
+        "\"\"\"One explicit source language for a recording and its independent rechecks.\"\"\"\nimport os\n\nLANGUAGES = {\n    \"en\": \"English\", \"it\": \"Italiano\", \"sk\": \"Slovenčina\",\n    \"es\": \"Español\", \"fr\": \"Français\", \"de\": \"Deutsch\", \"pt\": \"Português\",\n}\n# Small Multilingual remains supported for the previously qualified Italian\n# path. New languages use the larger multilingual model by default.\nSMALL_LANGUAGES = frozenset({\"en\", \"it\"})\nMULTILINGUAL = frozenset({\"small\", \"turbo\", \"turbo-int8\", \"large-v3\", \"large-v3-int8\", \"rapid\"})\nSHORT = {\n    \"it\": \"sì si no certo vero ok okay bene esatto grazie già giusto davvero capito aspetta basta come cosa chi quando perché dove mai non anche eh ah oh mh mm va ecco ciao salve\",\n    \"es\": \"sí si no claro vale verdad bien exacto gracias correcto entiendo cierto espera basta qué que quién quien cuándo cuando porqué porqué dónde donde nunca tampoco eh ah oh mh mm hola\",\n    \"fr\": \"oui non si bien vrai exact merci vraiment compris attends assez quoi qui quand pourquoi où jamais pas aussi hein eh ah oh mh mm salut\",\n    \"de\": \"ja nein klar genau stimmt danke richtig wirklich verstanden warte genug was wer wann warum wo nie nicht doch auch äh ah oh hm mm hallo\",\n    \"pt\": \"sim não nao claro certo bem exato obrigado obrigada verdade mesmo entendi espera chega quê que quem quando porquê porque onde nunca também né eh ah oh hm mm olá\",\n    \"sk\": \"áno hej nie jasné pravda dobre určite iste správne vďaka ďakujem rozumiem presne naozaj čo kto kedy prečo ako kde počkaj stačí nikdy už však no tak aha ach ok hmm hm ahoj\",\n}\n\n\ndef validate(language, model):\n    if not isinstance(language, str) or language not in LANGUAGES:\n        raise ValueError(\"Choose a supported source language for this recording.\")\n    if language != \"en\" and (model not in MULTILINGUAL or\n                              (model == \"small\" and language not in SMALL_LANGUAGES)):\n        name = LANGUAGES[language]\n        small = \"Small Multilingual, \" if language in SMALL_LANGUAGES else \"\"\n        raise ValueError(f\"For {name} choose {small}Turbo, Full (including Compact models) or Rapid.\")\n    return language\n\n\ndef current():\n    return os.getenv(\"THREADMARK_LANGUAGE\", \"en\")\n\n\ndef configure(language, model):\n    # One worker per recording. A recheck runs in its own fresh worker.\n    os.environ[\"THREADMARK_LANGUAGE\"] = validate(language, model)\n\n\ndef replies(english):\n    language = current()\n    return english if language == \"en\" else set(SHORT[language].split())\n"
+      ]
+    ]
+  },
+  "engine/transcription_overlap.py": {
+    "before": "d27e1134faa9e2fdeae987f5d15370e1301446ef66e22413cbe82196e1ade626",
+    "after": "48c2247d8368a5b64943f809df1ebd9d80dd06b32a00d22565948e340d8893e4",
+    "edits": [
+      [
+        703,
+        704,
+        "def decode_chunk(audio, model, start, stop, inside, hotwords, side=\"mix\", *, preview=None, actual=None):\n"
       ],
       [
-        7,
-        7,
-        "    \"es\": \"sí si no claro vale verdad bien exacto gracias correcto entiendo cierto espera basta qué que quién quien cuándo cuando porqué porqué dónde donde nunca tampoco eh ah oh mh mm hola\",\r\n    \"fr\": \"oui non si bien vrai exact merci vraiment compris attends assez quoi qui quand pourquoi où jamais pas aussi hein eh ah oh mh mm salut\",\r\n    \"de\": \"ja nein klar genau stimmt danke richtig wirklich verstanden warte genug was wer wann warum wo nie nicht doch auch äh ah oh hm mm hallo\",\r\n    \"pt\": \"sim não nao claro certo bem exato obrigado obrigada verdade mesmo entendi espera chega quê que quem quando porquê porque onde nunca também né eh ah oh hm mm olá\",\r\n"
+        706,
+        708,
+        "    if getattr(model,\"native_rapid\",False) is True:\n        words=model.check_gap(audio,start,stop,words,actual,hotwords)\n        cuts=[]\n    else:\n        words, cuts = check_window(audio, model, start, stop, inside, hotwords, words)\n    if getattr(model,\"native_rapid\",False) is not True:\n        words = _verify_ending(audio, model, start, stop, inside, hotwords, words)\n"
       ],
       [
-        13,
-        18,
-        "        raise ValueError(\"Choose a supported source language for this recording.\")\r\n    if language != \"en\" and (model not in MULTILINGUAL or\r\n                              (model == \"small\" and language not in SMALL_LANGUAGES)):\r\n        name = LANGUAGES[language]\r\n        small = \"Small Multilingual, \" if language in SMALL_LANGUAGES else \"\"\r\n        raise ValueError(f\"For {name} choose {small}Turbo or Full (including Compact models).\")\r\n"
+        719,
+        720,
+        "    if efficient(model) or getattr(model,\"native_rapid\",False) is True:\n"
+      ],
+      [
+        774,
+        774,
+        "    def native_activity(a,b):\n        if activity is None or getattr(model,\"native_rapid\",False) is not True:\n            return {}\n        first=bisect_right(activity,a,key=lambda pair:pair[1])\n        last=bisect_left(activity,b,lo=first,key=lambda pair:pair[0])\n        return {\"actual\":activity[first:last]}\n"
+      ],
+      [
+        798,
+        799,
+        "                words, cuts = decode_chunk(audio, model, start, stop, inside, hotwords, side, **native_activity(start,stop))\n"
       ]
     ]
   },
@@ -118,7 +273,7 @@
   },
   "web/app.js": {
     "before": "11601869af9d4ee167708913072982cb9b5a97465780b128e599edc69fdfd1f4",
-    "after": "efb5b1ae777d654c506f1cb678514758d17860441abd6d96f4809bca74c798fb",
+    "after": "2a3fd2683249bd54c8277c967b86b9e07813629b6ee21d4e1aa017a7d6760e55",
     "edits": [
       [
         18,
@@ -127,8 +282,8 @@
       ],
       [
         20,
-        21,
-        "const speechLanguages = {\n  en: \"English\", it: \"Italian · Italiano\", sk: \"Slovak · Slovenčina\",\n  es: \"Spanish · Español\", fr: \"French · Français\",\n  de: \"German · Deutsch\", pt: \"Portuguese · Português\",\n};\n"
+        22,
+        "const speechLanguages = {\n  en: \"English\", it: \"Italian · Italiano\", sk: \"Slovak · Slovenčina\",\n  es: \"Spanish · Español\", fr: \"French · Français\",\n  de: \"German · Deutsch\", pt: \"Portuguese · Português\",\n};\nconst modelNames = { \"base.en\": \"Base English\", \"small.en\": \"Small English\", small: \"Small Multilingual\", turbo: \"Large V3 Turbo\", rapid: \"Rapid · CPU (Experimental)\", \"large-v3\": \"Large V3 · Full\", \"turbo-int8\": \"Large V3 Turbo · Compact\", \"large-v3-int8\": \"Large V3 Full · Compact\" };\n"
       ],
       [
         225,
@@ -139,6 +294,16 @@
         229,
         230,
         "          (language.value === \"it\" ? \"Italian stays in the original language. \" : \"Choose Turbo or Full. Speech stays in the original language. \") +\n"
+      ],
+      [
+        231,
+        231,
+        "      }\n      if (recogniser.value === \"rapid\") {\n        hint.hidden = false;\n        hint.textContent = \"Rapid detects the spoken language locally. Your language selection is used for review and an installed Turbo fallback. First use downloads 488 MB; no audio leaves this device.\";\n        detail.hidden = true;\n        advice.hidden = false;\n        advice.textContent = \"Experimental CPU engine. Use Turbo for critical or difficult recordings.\";\n        return;\n"
+      ],
+      [
+        1319,
+        1320,
+        "  const sizes = { \"base.en\": \"148 MB\", \"small.en\": \"486 MB\", small: \"486 MB\", turbo: \"1.62 GB\", rapid: \"488 MB\", \"large-v3\": \"3.09 GB\", \"turbo-int8\": \"823 MB\", \"large-v3-int8\": \"1.56 GB\" };\n"
       ],
       [
         2209,
@@ -155,6 +320,17 @@
         61,
         62,
         "            <span data-icon=\"hard-drive\"></span>On this device <small id=\"sidebarVersion\" aria-label=\"Installed version\">11.4</small><button\n"
+      ]
+    ]
+  },
+  "workspace.py": {
+    "before": "e728ec30986721f60cf8b9c5b46fd5005b5813b87fdd3128b2faf48b72a74b06",
+    "after": "6255ff8d823159c133b2b6dd35ef463289105dc76f5e6d8e3c51870f1e5c1f43",
+    "edits": [
+      [
+        45,
+        46,
+        "MODELS = {\"base.en\", \"small.en\", \"small\", \"turbo\", \"large-v3\", \"rapid\", *COMPACT_MODELS}\n"
       ]
     ]
   }
