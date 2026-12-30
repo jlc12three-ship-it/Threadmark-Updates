@@ -22,10 +22,10 @@ jobs:
           if ((Get-FileHash $zip).Hash -ne '3ABBB7FF50F8A93847B35F859A0B2EF1B620CC081B2223D9228754B21DB932D5') {throw 'Incorrect update'}
           if ((Get-FileHash 'from-11.2.release').Hash -ne '3A21AE82B39AF4B3AC97EDA22D3B3D2F3A7E580E1D620BCF5220E429590C5C39') {throw 'Incorrect notice'}
           New-Item -ItemType Directory dist -Force | Out-Null
-          $options=@('/nologo','/optimize+','/platform:x64','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',"/resource:$zip,Threadmark.Patch",'/resource:from-11.2.release,Threadmark.Notice','repair\Repair.cs')
-          & $csc @options /target:winexe /out:dist\Threadmark-11.3-Repair.exe /main:Repair
+          $options=@('/nologo','/optimize+','/platform:x64','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',"/resource:$zip,Threadmark.Patch",'/resource:from-11.2.release,Threadmark.Notice')
+          & $csc @options /target:winexe /out:dist\Threadmark-11.3-Repair.exe /main:Repair repair\Repair.cs
           if($LASTEXITCODE){throw 'Repair compile failed'}
-          & $csc @options /target:exe /out:dist\Checks.exe /main:Checks repair\Checks.cs
+          & $csc @options /target:exe /out:dist\Checks.exe /main:Checks repair\Repair.cs repair\Checks.cs
           if($LASTEXITCODE){throw 'Test compile failed'}
       - name: Retrieve and verify the existing Threadmark 11.2 bootstrap
         shell: python
