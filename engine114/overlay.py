@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 APP=Path.cwd()
 ROOT=Path(__file__).parent
-def apply(app=APP):
-    for relative, row in json.loads((ROOT/"changes.json").read_text(encoding='utf8')).items():
+def apply(app=APP,manifest=ROOT/"changes.json"):
+    for relative, row in json.loads(Path(manifest).read_text(encoding='utf8')).items():
         destination=app/relative
         assert destination.resolve().is_relative_to(app.resolve())
         if row['before'] is None:
