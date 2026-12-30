@@ -3,7 +3,6 @@ on:
   push:
     branches: [verify/threadmark-112-recovery]
 permissions:
-  actions: read
   contents: read
 jobs:
   windows:
@@ -29,12 +28,15 @@ jobs:
           with zipfile.ZipFile('tm.exe') as z:
               z.extractall('baseline')
           print('Logical processors',os.cpu_count())
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v6
         with:
-          name: Threadmark-11.2-tested
-          run-id: 52639201866
-          github-token: ${{github.token}}
+          ref: 248479521146b9aeb6407dc623666039da6d9535
           path: dist
-      - name: Stop an 11.1 worker then restore the same project with the staged 11.2 delta
+          persist-credentials: false
+      - name: Verify Turbo model download before starting the recovery clock
+        working-directory: baseline/App
+        timeout-minutes: 4
+        run: python -B -u -c "import sys;sys.path.insert(0,'../../speech');from fixtures import models;models()"
+      - name: Stop an 11.1 worker then restore the same project with the published 11.2 delta
         working-directory: baseline/App
         run: python -X utf8 -u ../../speech/verify_resume.py
