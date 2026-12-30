@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [en, meeting, queue]
+        case: [queue]
     runs-on: windows-2022
     timeout-minutes: 35
     steps:

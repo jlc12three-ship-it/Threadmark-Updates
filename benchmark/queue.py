@@ -2,7 +2,14 @@ import os,sys,json,time,shutil,re
 from pathlib import Path
 app=Path.cwd();sys.path[:0]=[str(app),str(app/'engine'),str(Path(__file__).resolve().parent)]
 from fixtures import DIR
-from run import edits,tokens
+def tokens(t):return re.findall(r"[^\W_]+",t.casefold())
+def edits(a,b):
+    cost=list(range(1+len(b)))
+    for i,w in enumerate(a,1):
+        curr=[i]
+        for j,v in enumerate(b,1):curr.append(min(curr[-1]+1,cost[j]+1,cost[j-1]+int(w!=v)))
+        cost=curr
+    return cost[-1]
 import workspace
 v,model=sys.argv[1:];file=DIR/'en_us.wav'
 ref=tokens((DIR/'en_us.txt').read_text(encoding='utf8'))
