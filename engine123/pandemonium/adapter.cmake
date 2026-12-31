@@ -1,4 +1,4 @@
-add_executable(pand_probe "${CMAKE_CURRENT_LIST_DIR}/pand_probe180.cpp")
+add_executable(pand_probe "${CMAKE_CURRENT_LIST_DIR}/pand_probe185.cpp")
 target_link_libraries(pand_probe PRIVATE transcribe)
 add_executable(ctc174_test "${CMAKE_CURRENT_LIST_DIR}/ctc_prefix174_test.cpp")
 target_compile_features(ctc174_test PRIVATE cxx_std_17)
