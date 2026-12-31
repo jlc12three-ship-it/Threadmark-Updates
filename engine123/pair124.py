@@ -110,7 +110,7 @@ def plan(turns,length,cap=.50):
         w=join(windows+[(l,r)])
         if sum(y-x for x,y in w)<=length*cap:
             windows=w;cores=join(cores+[(a,b)])
-    return dict(windows=windows,cores=cores,turns=[(max(0,round(q["start"]*SR)),min(length,round(q["end"]*SR)),q["speaker"]) for q in turns if round(q["end"]*SR)>round(q["start"]*SR)]),dict(decodeSeconds=sum(b-a for a,b in windows)/SR,coreSeconds=sum(b-a for a,b in cores)/SR,windows=len(windows))
+    return dict(windows=[(int(a),int(b)) for a,b in windows],cores=[(int(a),int(b)) for a,b in cores],turns=[(int(max(0,round(q["start"]*SR))),int(min(length,round(q["end"]*SR))),int(q["speaker"])) for q in turns if round(q["end"]*SR)>round(q["start"]*SR)]),dict(decodeSeconds=sum(b-a for a,b in windows)/SR,coreSeconds=sum(b-a for a,b in cores)/SR,windows=len(windows))
 def conditional(fmt,audio,plan,temp):
     if not plan["windows"]:return [],0.
     folder=APP/"models/ultra121";cond=folder/("ultra-u8" if fmt=="unsigned" else "ultra-int8")
@@ -145,6 +145,7 @@ def test():
     p,s=plan(turns,10*SR)
     assert s["decodeSeconds"]<=5 and s["windows"]>0
     assert all(any(a<=l and r<=b for a,b in p["windows"]) for l,r in p["cores"])
+    assert json.loads(json.dumps(p))["windows"]
     assert join([(0,5),(2,6),(7,8)])==[(0,6),(7,8)]
     print("PAIR124_TESTS_PASS",flush=True)
 if __name__=="__main__":

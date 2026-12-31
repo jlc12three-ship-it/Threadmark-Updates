@@ -20,6 +20,8 @@ from vox_trial import native_pipeline,native_read,enrollment,intervals,mask,SR,F
 from separator_engine import get_model,infer
 from draft_assets import fetch
 from short_residual import residual_identity
+import adaptive_overlap
+import subprocess
 from lattice import key,mid,width,word_support,lattice
 from speaker_path import assign
 from consensus import residual_recovery
@@ -66,6 +68,20 @@ def anchors(model,x,labels,m,seed):
             p=embed(model,x[l*FRAME:r*FRAME])
             if p is not None:vectors.append(p)
             if len(vectors)==4:break
+        if not vectors:
+            # A backchannel speaker may never have a single 1.3s turn.
+            # Pool multiple short exclusive sections; require at least
+            # 0.75s total real speech and use recording-local identities.
+            chunks=[]
+            for a,b in spans:
+                a+=3;b-=3
+                if b-a<9:continue
+                x0=x[a*FRAME:b*FRAME]
+                if np.mean(x0*x0)>=1e-7:chunks.append(x0)
+                if sum(map(len,chunks))>=2.5*SR:break
+            if chunks and sum(map(len,chunks))>=.75*SR:
+                z=embed(model,np.concatenate(chunks)[:3*SR])
+                if z is not None:vectors.append(z)
         if vectors:
             out[who]=unit(np.mean(vectors,axis=0))
     return out
@@ -115,7 +131,7 @@ def plan(labels,m,length,enrolled,cap=.55,fixed=False):
         selected.append(dict(start=l,end=h,coreStart=a,coreEnd=b,pair=pair,overlap=ov))
         spent+=cost
     return sorted(selected,key=lambda q:q["coreStart"]),dict(proposals=len(proposals),windows=len(selected),
-      seconds=spent/SR,detectedOverlapSeconds=float(np.sum(count>=2)*FRAME/SR),
+      budgetSeconds=spent/SR,detectedOverlapSeconds=float(np.sum(count>=2)*FRAME/SR),
       selectedOverlapSeconds=sum(x["overlap"] for x in selected))
 def identity(model,sources,m,labels,pair,enroll):
     """Use local exclusive energy AND recording-level speaker embeddings.
@@ -149,7 +165,9 @@ def sample_mask(m,l,h):
 def sources(model,session,label,raw,turns,draft,temp):
     tick=time.monotonic()
     labels,m,seed=enrollment(raw,turns,draft);enroll=anchors(model,raw,labels,m,seed)
-    selected,stats=plan(labels,m,len(raw),enroll,fixed=(label=="mossformer"))
+    trained,noise=(adaptive_overlap.train(raw,turns) if label=="adaptive" else ({},None))
+    usable_enroll={k:v for k,v in enroll.items() if label!="adaptive" or k in trained}
+    selected,stats=plan(labels,m,len(raw),usable_enroll,fixed=(label=="mossformer"))
     results=[];accepted=[];failures=defaultdict(int)
     for item in selected:
         l,h=item["start"],item["end"];pair=item["pair"];x=raw[l:h]
@@ -161,6 +179,9 @@ def sources(model,session,label,raw,turns,draft,temp):
                 if pad<0:raise ValueError("fixed separator window exceeds four seconds")
                 q=pad//2;xx=np.pad(x,(q,pad-q))
                 separated=infer(session,xx,label)[:,q:q+len(x)]
+            elif label=="adaptive":
+                separated=adaptive_overlap.separate(x,pair,turns,l/SR,trained,noise)
+                if separated is None:raise ValueError("missing adaptive speaker dictionary")
             else:separated=infer(session,x,label)
             if not np.all(np.isfinite(separated)) or np.max(np.abs(separated))<1e-5:raise ValueError("empty separated signal")
             local=sample_mask(m,l,h)
@@ -171,6 +192,8 @@ def sources(model,session,label,raw,turns,draft,temp):
                 if rescue is None:failures["ambiguous identity"]+=1;continue
                 mapping,evidence=rescue;method="short-residual"
             else:evidence=None
+            if label=="adaptive" and tuple(mapping)!=(0,1):
+                failures["dictionary identity contradiction"]+=1;continue
             wid=len(accepted);accepted.append(dict(item,window=wid,identity=method))
             for i,who in enumerate(pair):
                 src=separated[mapping[i]].copy()
@@ -182,6 +205,43 @@ def sources(model,session,label,raw,turns,draft,temp):
                 results.append(dict(path=p,start=l/SR,end=h/SR,speaker=who,margin=method,window=wid))
         except Exception as e:failures[type(e).__name__+":"+str(e)[:100]]+=1
     return results,accepted,dict(stats,enrolled=len(enroll),assigned=len(accepted),shortRescued=sum(x["identity"]=="short-residual" for x in accepted),failed=dict(failures),seconds=time.monotonic()-tick)
+def packed_read(model,items,temp):
+    """Concatenate short isolated views of one voice into <=18s batches;
+    450ms zero guard, retain only words whose native timestamps lie fully
+    inside a real clip. Never expose artificial audio or synthetic times."""
+    if not items:return [],0.
+    by=defaultdict(list)
+    for x in items:by[x["speaker"]].append(x)
+    packs=[];gap=int(.45*SR)
+    for who,rows in by.items():
+        chunks=[];mapping=[];pos=0
+        def flush():
+            if not chunks:return
+            path=temp/f"packed-{len(packs)}.pcm"
+            np.concatenate(chunks).astype("<f4").tofile(path)
+            packs.append(dict(path=path,spans=list(mapping),samples=pos))
+        for x in sorted(rows,key=lambda q:q["start"]):
+            q=np.fromfile(x["path"],dtype="<f4")
+            if pos+len(q)+gap>18*SR and chunks:
+                flush();chunks=[];mapping=[];pos=0
+            if chunks:chunks.append(np.zeros(gap,dtype=np.float32));pos+=gap
+            mapping.append((pos,pos+len(q),x));chunks.append(q);pos+=len(q)
+        flush()
+    start=time.monotonic();path=temp/"packed-reads.json"
+    exe=ROOT/"engine123/hybrid/target/release/voice_reads.exe"
+    proc=subprocess.run([exe,model,path,*[q["path"] for q in packs]],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=600)
+    if proc.returncode:raise RuntimeError(proc.stderr.decode("utf8","replace")[-400:])
+    rows=json.loads(path.read_text())["results"];assert len(rows)==len(packs)
+    out=[]
+    for p,r in zip(packs,rows):
+        for w in r["words"]:
+            a=w["start"]*SR;b=w["end"]*SR
+            if not 0<=a<=b<=p["samples"]+.5*SR:raise ValueError("packed recognition clock")
+            for l,h,x in p["spans"]:
+                if l+.10*SR<=a and b<=h-.10*SR:
+                    out.append(dict(w,start=x["start"]+(a-l)/SR,end=x["start"]+(b-l)/SR,speaker=x["speaker"],margin=x["margin"]))
+                    break
+    return out,time.monotonic()-start
 def retain(words,accepted,turns):
     out=[]
     for w in words:
@@ -259,7 +319,7 @@ def candidate(fmt,audio,ref,model,session,label):
         baseline_time=time.monotonic()-tick
         items,windows,stats=sources(model,session,label,audio,turns,primary,temp)
         # Reuse one native recognizer for every isolated stream.
-        reads,read_seconds=native_read(draft_model,items,temp)
+        reads,read_seconds=packed_read(draft_model,items,temp)
         recovered=retain(reads,windows,turns)
         processing=time.monotonic()-tick
         variants=[]
@@ -298,8 +358,10 @@ if __name__=="__main__":
     cases=[("AMI-"+n,lambda n=n,s=s:prepare(n,DIR,s,120)) for n,s in (("ES2004a",780),("ES2011a",730),("ES2009a",1130))] if family=="ami" else [("MapTask-"+c[0],lambda c=c:maptask.prepare(c,DIR,APP/"models"/"fixture-lab")) for c in maptask.DEV]
     with tempfile.TemporaryDirectory() as d:
         folder=Path(d);tick=time.monotonic();model=embedding_model(folder)
-        path=get_model(folder,label);opts=ort.SessionOptions();opts.intra_op_num_threads=2;opts.inter_op_num_threads=1
-        session=ort.InferenceSession(str(path),opts,providers=["CPUExecutionProvider"])
+        if label!="adaptive":
+            path=get_model(folder,label);opts=ort.SessionOptions();opts.intra_op_num_threads=2;opts.inter_op_num_threads=1
+            session=ort.InferenceSession(str(path),opts,providers=["CPUExecutionProvider"])
+        else:session=None
         print("OVERLAP124_MODEL_LOAD",label,time.monotonic()-tick,flush=True)
         failed=0
         for name,prep in cases:
