@@ -1,0 +1,34 @@
+def _rapid_confidence_review(audio,model,start,stop,inside,hotwords,words):
+    """One independent-context local reading; suggestions only, never replacement."""
+    budget=getattr(model,"confidence_budget",0)
+    if budget<=0:return
+    tokens=list(map(normalized,words))
+    # The first pass cannot verify its own word choices. Spend a bounded
+    # extra native decode only when four lexical/acoustic anchors surround
+    # an isolated low-confidence word.
+    for i in sorted(range(2,len(words)-2),key=lambda k:words[k]["probability"]):
+        target=words[i]
+        if target["probability"]>=.44:break
+        if target.get("alternative") or len(tokens[i])<3 or tokens[i] in REPLIES or not .08<=target["end"]-target["start"]<=1.1:continue
+        if any(ch.isdigit() for ch in target["text"]):continue
+        block=words[i-2:i+3];anchors=(0,1,3,4)
+        if any(w.get("check_text") or w.get("alternative") for w in block):continue
+        if any(block[k]["probability"]<.72 or not tokens[i-2+k] for k in anchors):continue
+        if any(not -.12<=b["start"]-a["end"]<=.32 for a,b in zip(block,block[1:])):continue
+        left=max(start,block[0]["start"]-.15);right=min(stop,block[-1]["end"]+.22)
+        if not .75<=right-left<=4.2:continue
+        model.confidence_budget-=1
+        model.confidence_checks=getattr(model,"confidence_checks",0)+1
+        model.confidence_audio_ms=getattr(model,"confidence_audio_ms",0)+round((right-left)*1000)
+        try:alt=read_words(audio,model,left,right,inside,hotwords,5)
+        except (ValueError,RuntimeError,OSError,MemoryError):return
+        if (len(alt)==5 and alt[2]["probability"]>=.85 and normalized(alt[2]) and normalized(alt[2])!=tokens[i]
+                and not any(ch.isdigit() for ch in alt[2]["text"])
+                and not normalized(alt[2]) in REPLIES
+                and alt[2]["start"]<target["end"] and alt[2]["end"]>target["start"]
+                and all(abs(midpoint(a)-midpoint(b))<=.22 for a,b in zip(block,alt))
+                and all(alt[k]["probability"]>=.72 and normalized(alt[k])==tokens[i-2+k] for k in anchors)):
+            target["check_text"]=True
+            target["alternative"]=alt[2]["text"].strip()
+            model.confidence_suggestions=getattr(model,"confidence_suggestions",0)+1
+        return
