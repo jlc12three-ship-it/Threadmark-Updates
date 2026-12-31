@@ -1,0 +1,25 @@
+name: Threadmark 12.2 bounded two-source separation
+on:
+  push:
+    branches: [verify/threadmark-122-separation]
+permissions:
+  contents: read
+jobs:
+  separate:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build isolated native speaker detector
+        working-directory: engine122/diar
+        run: cargo build --release
+      - name: Compare physical separation on model-selected real overlap
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.16.3 onnxruntime==1.24.2
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | Format-List
+          python -u engine122/separation_trial.py
