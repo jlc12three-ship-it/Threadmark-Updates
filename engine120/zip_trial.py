@@ -7,12 +7,14 @@ from fixtures import DIR
 from meeting_fast import prepare as meeting
 from measure import tokens,edits
 from zipformer import prepare,load,readings
-from transcription_overlap import decode_audio
+import wave,numpy as np
 folder=prepare(APP/"models")
 for case,name in [("easy","ES2004a"),("hard","ES2011a"),("fresh","ES2009a")]:
     ref=meeting(name,DIR,"balanced")
     truth=tokens(" ".join(x[2] for x in ref))
-    audio=decode_audio(DIR/"meeting.wav",16000)
+    with wave.open(str(DIR/"meeting.wav"),"rb") as wav:
+        assert wav.getnchannels()==1 and wav.getframerate()==16000 and wav.getsampwidth()==2
+        audio=np.frombuffer(wav.readframes(wav.getnframes()),dtype="<i2").astype("f4")/32768
     for search in ("greedy_search","modified_beam_search"):
         start=time.monotonic();rec=load(folder,search)
         out=[];pending=[];previous=None

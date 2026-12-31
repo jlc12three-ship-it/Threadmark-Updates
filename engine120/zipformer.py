@@ -25,7 +25,7 @@ def load(folder,search="greedy_search",threads=2):
     import sherpa_onnx
     a,b,c,d=[str(folder/f) for f in FILES]
     return sherpa_onnx.OfflineRecognizer.from_transducer(encoder=a,decoder=b,joiner=c,tokens=d,feature_dim=80,
-        decoding_method=search,max_active_paths=4,num_threads=threads,provider="cpu",model_type="zipformer")
+        decoding_method=search,max_active_paths=4,num_threads=threads,provider="cpu",model_type="")
 
 def readings(rec,audio,offset=0):
     """Preserve the native lexical onset only; no fabricated word ends."""

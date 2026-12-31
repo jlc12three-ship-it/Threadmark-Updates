@@ -1,7 +1,7 @@
 name: Threadmark 12.0 small conversational verifier
 on:
   push:
-    branches: [verify/threadmark-120-zipformer]
+    branches: [verify/threadmark-120-zipformer-pcm]
 permissions:
   contents: read
 jobs:
