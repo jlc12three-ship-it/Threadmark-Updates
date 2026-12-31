@@ -1,7 +1,7 @@
-name: Threadmark 12.2 parallel native prefills and count-gated speaker recovery
+name: Threadmark 12.2 signed/unsigned speaker acoustic lattice
 on:
   push:
-    branches: [verify/threadmark-122-parallel]
+    branches: [verify/threadmark-122-lattice]
 permissions:
   contents: read
 jobs:
@@ -41,12 +41,13 @@ jobs:
           python -m pip install onnx==1.20.0 onnxruntime==1.24.2 numpy==2.3.5
           python -u engine121/quantize_ultra.py baseline/App/models/ultra121
           python -u engine121/draft_assets.py baseline/App/models/ultra-draft-lab
+          python -u engine122/prepare_unsigned.py baseline/App
           Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors
       - name: Test lexical conservation
         run: |
           python -u engine122/time_consensus.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -u engine122/verify_consensus.py
+          python -u engine122/lattice.py
       - name: Paired native word and speaker results
         working-directory: baseline/App
-        run: runtime/python.exe -B -X utf8 -u ../../engine122/reconcile_trial.py
+        run: runtime/python.exe -B -X utf8 -u ../../engine122/lattice_trial.py
