@@ -1,0 +1,35 @@
+name: Threadmark English bounded single-speaker scheduling final qualification
+on:
+  push:
+    branches: [verify/threadmark-118-solo-hold]
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [short, mid, clean, long]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Verify and unpack exact signed 11.7 installer
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.7/Threadmark-11.7-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='8b9916ca4c464f81799001cbb8df8253fb23db4d85556ac663b3544dd3ef2c7f'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Benchmark English independent fixed-clip retries
+        working-directory: baseline/App
+        env:
+          QA_CASE: ${{ matrix.case }}
+        run: runtime/python.exe -B -X utf8 -u ../../engine118/solo_hold.py
