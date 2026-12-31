@@ -1,0 +1,4220 @@
+{
+  "timedMap": [
+    {
+      "case": "MapTask-q2nc1",
+      "baseline": {
+        "run": "12.0",
+        "loc": "meeting",
+        "model": "rapid",
+        "backend": "CPU Rapid TDT",
+        "audio": 120,
+        "seconds": 41.569,
+        "speed": 2.887,
+        "words": 235,
+        "reference": 239,
+        "edits": 19,
+        "wer": 7.95,
+        "segments": 30,
+        "speakers": 4,
+        "digest": "8bac82392ef2e8aab926",
+        "timings": {
+          "preparation": 3.61,
+          "recognition": 34.25,
+          "voiceWait": 0.078,
+          "finalChecks": 2.297,
+          "parallel": true,
+          "parallelCheck": true,
+          "threads": 2,
+          "reusedEncodes": 0,
+          "confirmedJoins": 0,
+          "native_windows": 7,
+          "alignment_retries": 1,
+          "fallback_windows": 0,
+          "gap_checks": 0,
+          "local_tries": 0,
+          "local_accepted": 0,
+          "local_bounded": 0,
+          "local_unresolved": 0,
+          "local_escalated": 0,
+          "seam_comparisons": 30,
+          "seam_agreements": 30,
+          "seam_conflicts": 0,
+          "voiceReads": 9,
+          "voiceReused": 0,
+          "prefetchedVoice": 1
+        }
+      },
+      "baselineChronological": {
+        "reference": 239,
+        "edits": 19,
+        "overlapWords": 4,
+        "speaker": {
+          "reference": 239,
+          "matched": 221,
+          "correct": 189,
+          "accuracy": 85.52,
+          "labels": 2,
+          "unclear": 9,
+          "bySpeaker": [
+            57,
+            155
+          ],
+          "countEvidence": null,
+          "dominantEvidence": null
+        },
+        "cp": {
+          "reference": 239,
+          "errors": 83,
+          "cpwer": 34.73,
+          "speakers": 4
+        },
+        "rawWER": 7.95,
+        "editTypes": {
+          "substitutions": 15,
+          "deletions": 4
+        }
+      },
+      "trials": [
+        {
+          "perf": {
+            "chunk": 20,
+            "minSpeech": 0.5,
+            "seconds": 15.859,
+            "speed": 7.567,
+            "nativeSeconds": 15.6558157,
+            "modelLoadSeconds": 2.9574572
+          },
+          "score": {
+            "reference": 239,
+            "edits": 34,
+            "overlapWords": 4,
+            "speaker": {
+              "reference": 239,
+              "matched": 214,
+              "correct": 214,
+              "accuracy": 100,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                61,
+                153
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 239,
+              "errors": 22,
+              "cpwer": 9.21,
+              "speakers": 2
+            },
+            "rawWER": 14.23,
+            "editTypes": {
+              "insertions": 8,
+              "deletions": 10,
+              "substitutions": 16
+            }
+          }
+        },
+        {
+          "perf": {
+            "chunk": 20,
+            "minSpeech": 0.08,
+            "seconds": 15.531,
+            "speed": 7.726,
+            "nativeSeconds": 15.4083482,
+            "modelLoadSeconds": 2.8680487
+          },
+          "score": {
+            "reference": 239,
+            "edits": 34,
+            "overlapWords": 4,
+            "speaker": {
+              "reference": 239,
+              "matched": 214,
+              "correct": 214,
+              "accuracy": 100,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                61,
+                153
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 239,
+              "errors": 22,
+              "cpwer": 9.21,
+              "speakers": 2
+            },
+            "rawWER": 14.23,
+            "editTypes": {
+              "insertions": 8,
+              "deletions": 10,
+              "substitutions": 16
+            }
+          }
+        },
+        {
+          "perf": {
+            "chunk": 12,
+            "minSpeech": 0.08,
+            "seconds": 14.875,
+            "speed": 8.067,
+            "nativeSeconds": 14.7311047,
+            "modelLoadSeconds": 2.8951856
+          },
+          "score": {
+            "reference": 239,
+            "edits": 34,
+            "overlapWords": 4,
+            "speaker": {
+              "reference": 239,
+              "matched": 213,
+              "correct": 213,
+              "accuracy": 100,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                61,
+                152
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 239,
+              "errors": 25,
+              "cpwer": 10.46,
+              "speakers": 2
+            },
+            "rawWER": 14.23,
+            "editTypes": {
+              "insertions": 7,
+              "deletions": 9,
+              "substitutions": 18
+            }
+          }
+        },
+        {
+          "perf": {
+            "chunk": 30,
+            "minSpeech": 0.08,
+            "seconds": 15.953,
+            "speed": 7.522,
+            "nativeSeconds": 15.795601,
+            "modelLoadSeconds": 2.8686528
+          },
+          "score": {
+            "reference": 239,
+            "edits": 30,
+            "overlapWords": 4,
+            "speaker": {
+              "reference": 239,
+              "matched": 216,
+              "correct": 216,
+              "accuracy": 100,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                63,
+                153
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 239,
+              "errors": 21,
+              "cpwer": 8.79,
+              "speakers": 2
+            },
+            "rawWER": 12.55,
+            "editTypes": {
+              "insertions": 6,
+              "deletions": 8,
+              "substitutions": 16
+            }
+          }
+        }
+      ],
+      "scope": "native word timestamps and anonymous speakers; includes PCM and model startup, excludes application queue"
+    },
+    {
+      "case": "MapTask-q3ec4",
+      "baseline": {
+        "run": "12.0",
+        "loc": "meeting",
+        "model": "rapid",
+        "backend": "CPU Rapid TDT",
+        "audio": 120,
+        "seconds": 35.976,
+        "speed": 3.336,
+        "words": 273,
+        "reference": 302,
+        "edits": 50,
+        "wer": 16.56,
+        "segments": 37,
+        "speakers": 4,
+        "digest": "a17c3595714cbfbbf89c",
+        "timings": {
+          "preparation": 3.282,
+          "recognition": 28.218,
+          "voiceWait": 1.016,
+          "finalChecks": 2.594,
+          "parallel": true,
+          "parallelCheck": true,
+          "threads": 2,
+          "reusedEncodes": 0,
+          "confirmedJoins": 0,
+          "native_windows": 5,
+          "alignment_retries": 0,
+          "fallback_windows": 0,
+          "gap_checks": 0,
+          "local_tries": 0,
+          "local_accepted": 0,
+          "local_bounded": 0,
+          "local_unresolved": 0,
+          "local_escalated": 0,
+          "seam_comparisons": 9,
+          "seam_agreements": 9,
+          "seam_conflicts": 0,
+          "voiceReads": 12,
+          "voiceReused": 0,
+          "prefetchedVoice": 1
+        }
+      },
+      "baselineChronological": {
+        "reference": 302,
+        "edits": 50,
+        "overlapWords": 37,
+        "speaker": {
+          "reference": 302,
+          "matched": 254,
+          "correct": 215,
+          "accuracy": 84.65,
+          "labels": 2,
+          "unclear": 30,
+          "bySpeaker": [
+            41,
+            183
+          ],
+          "countEvidence": null,
+          "dominantEvidence": null
+        },
+        "cp": {
+          "reference": 302,
+          "errors": 126,
+          "cpwer": 41.72,
+          "speakers": 4
+        },
+        "rawWER": 16.56,
+        "editTypes": {
+          "substitutions": 17,
+          "insertions": 2,
+          "deletions": 31
+        }
+      },
+      "trials": [
+        {
+          "perf": {
+            "chunk": 20,
+            "minSpeech": 0.5,
+            "seconds": 14.766,
+            "speed": 8.127,
+            "nativeSeconds": 14.6317152,
+            "modelLoadSeconds": 2.8611706
+          },
+          "score": {
+            "reference": 302,
+            "edits": 58,
+            "overlapWords": 37,
+            "speaker": {
+              "reference": 302,
+              "matched": 249,
+              "correct": 247,
+              "accuracy": 99.2,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                54,
+                195
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 302,
+              "errors": 54,
+              "cpwer": 17.88,
+              "speakers": 2
+            },
+            "rawWER": 19.21,
+            "editTypes": {
+              "substitutions": 27,
+              "insertions": 4,
+              "deletions": 27
+            }
+          }
+        },
+        {
+          "perf": {
+            "chunk": 20,
+            "minSpeech": 0.08,
+            "seconds": 15.641,
+            "speed": 7.672,
+            "nativeSeconds": 15.493446,
+            "modelLoadSeconds": 2.8782750999999998
+          },
+          "score": {
+            "reference": 302,
+            "edits": 58,
+            "overlapWords": 37,
+            "speaker": {
+              "reference": 302,
+              "matched": 249,
+              "correct": 248,
+              "accuracy": 99.6,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                54,
+                195
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 302,
+              "errors": 52,
+              "cpwer": 17.22,
+              "speakers": 2
+            },
+            "rawWER": 19.21,
+            "editTypes": {
+              "substitutions": 27,
+              "insertions": 4,
+              "deletions": 27
+            }
+          }
+        },
+        {
+          "perf": {
+            "chunk": 12,
+            "minSpeech": 0.08,
+            "seconds": 15.61,
+            "speed": 7.687,
+            "nativeSeconds": 15.4680477,
+            "modelLoadSeconds": 2.8974192
+          },
+          "score": {
+            "reference": 302,
+            "edits": 53,
+            "overlapWords": 37,
+            "speaker": {
+              "reference": 302,
+              "matched": 254,
+              "correct": 250,
+              "accuracy": 98.43,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                61,
+                193
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 302,
+              "errors": 48,
+              "cpwer": 15.89,
+              "speakers": 2
+            },
+            "rawWER": 17.55,
+            "editTypes": {
+              "substitutions": 26,
+              "insertions": 4,
+              "deletions": 23
+            }
+          }
+        },
+        {
+          "perf": {
+            "chunk": 30,
+            "minSpeech": 0.08,
+            "seconds": 16.094,
+            "speed": 7.456,
+            "nativeSeconds": 15.953057,
+            "modelLoadSeconds": 2.8713061
+          },
+          "score": {
+            "reference": 302,
+            "edits": 55,
+            "overlapWords": 37,
+            "speaker": {
+              "reference": 302,
+              "matched": 254,
+              "correct": 253,
+              "accuracy": 99.61,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                62,
+                192
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 302,
+              "errors": 45,
+              "cpwer": 14.9,
+              "speakers": 2
+            },
+            "rawWER": 18.21,
+            "editTypes": {
+              "substitutions": 23,
+              "insertions": 6,
+              "deletions": 26
+            }
+          }
+        }
+      ],
+      "scope": "native word timestamps and anonymous speakers; includes PCM and model startup, excludes application queue"
+    },
+    {
+      "case": "MapTask-q4nc4",
+      "baseline": {
+        "run": "12.0",
+        "loc": "meeting",
+        "model": "rapid",
+        "backend": "CPU Rapid TDT",
+        "audio": 120,
+        "seconds": 36.094,
+        "speed": 3.325,
+        "words": 534,
+        "reference": 620,
+        "edits": 131,
+        "wer": 21.13,
+        "segments": 34,
+        "speakers": 3,
+        "digest": "7129f96c78fe5a7218cd",
+        "timings": {
+          "preparation": 3.36,
+          "recognition": 31,
+          "voiceWait": 0.078,
+          "finalChecks": 0.828,
+          "parallel": true,
+          "parallelCheck": true,
+          "threads": 2,
+          "reusedEncodes": 0,
+          "confirmedJoins": 0,
+          "native_windows": 6,
+          "alignment_retries": 0,
+          "fallback_windows": 0,
+          "gap_checks": 1,
+          "local_tries": 1,
+          "local_accepted": 0,
+          "local_bounded": 1,
+          "local_unresolved": 1,
+          "local_escalated": 0,
+          "seam_comparisons": 23,
+          "seam_agreements": 22,
+          "seam_conflicts": 1,
+          "voiceReads": 0,
+          "voiceReused": 0,
+          "prefetchedVoice": 1
+        }
+      },
+      "baselineChronological": {
+        "reference": 620,
+        "edits": 131,
+        "overlapWords": 139,
+        "speaker": {
+          "reference": 620,
+          "matched": 495,
+          "correct": 367,
+          "accuracy": 74.14,
+          "labels": 2,
+          "unclear": 93,
+          "bySpeaker": [
+            101,
+            301
+          ],
+          "countEvidence": null,
+          "dominantEvidence": null
+        },
+        "cp": {
+          "reference": 620,
+          "errors": 387,
+          "cpwer": 62.42,
+          "speakers": 3
+        },
+        "rawWER": 21.13,
+        "editTypes": {
+          "substitutions": 35,
+          "deletions": 91,
+          "insertions": 5
+        }
+      },
+      "trials": [
+        {
+          "perf": {
+            "chunk": 20,
+            "minSpeech": 0.5,
+            "seconds": 16.406,
+            "speed": 7.314,
+            "nativeSeconds": 16.2627,
+            "modelLoadSeconds": 2.8478113
+          },
+          "score": {
+            "reference": 620,
+            "edits": 133,
+            "overlapWords": 139,
+            "speaker": {
+              "reference": 620,
+              "matched": 521,
+              "correct": 513,
+              "accuracy": 98.46,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                162,
+                359
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 620,
+              "errors": 82,
+              "cpwer": 13.23,
+              "speakers": 2
+            },
+            "rawWER": 21.45,
+            "editTypes": {
+              "substitutions": 46,
+              "deletions": 60,
+              "insertions": 27
+            }
+          }
+        },
+        {
+          "perf": {
+            "chunk": 20,
+            "minSpeech": 0.08,
+            "seconds": 16.531,
+            "speed": 7.259,
+            "nativeSeconds": 16.3801103,
+            "modelLoadSeconds": 2.8989229
+          },
+          "score": {
+            "reference": 620,
+            "edits": 133,
+            "overlapWords": 139,
+            "speaker": {
+              "reference": 620,
+              "matched": 521,
+              "correct": 513,
+              "accuracy": 98.46,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                162,
+                359
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 620,
+              "errors": 82,
+              "cpwer": 13.23,
+              "speakers": 2
+            },
+            "rawWER": 21.45,
+            "editTypes": {
+              "substitutions": 46,
+              "deletions": 60,
+              "insertions": 27
+            }
+          }
+        },
+        {
+          "perf": {
+            "chunk": 12,
+            "minSpeech": 0.08,
+            "seconds": 16.406,
+            "speed": 7.314,
+            "nativeSeconds": 16.2569592,
+            "modelLoadSeconds": 2.8947811
+          },
+          "score": {
+            "reference": 620,
+            "edits": 143,
+            "overlapWords": 139,
+            "speaker": {
+              "reference": 620,
+              "matched": 511,
+              "correct": 505,
+              "accuracy": 98.83,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                155,
+                356
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 620,
+              "errors": 95,
+              "cpwer": 15.32,
+              "speakers": 2
+            },
+            "rawWER": 23.06,
+            "editTypes": {
+              "substitutions": 55,
+              "deletions": 58,
+              "insertions": 30
+            }
+          }
+        },
+        {
+          "perf": {
+            "chunk": 30,
+            "minSpeech": 0.08,
+            "seconds": 17.11,
+            "speed": 7.013,
+            "nativeSeconds": 16.9548459,
+            "modelLoadSeconds": 2.9106141
+          },
+          "score": {
+            "reference": 620,
+            "edits": 149,
+            "overlapWords": 139,
+            "speaker": {
+              "reference": 620,
+              "matched": 510,
+              "correct": 501,
+              "accuracy": 98.24,
+              "labels": 2,
+              "unclear": 0,
+              "bySpeaker": [
+                161,
+                349
+              ],
+              "countEvidence": null,
+              "dominantEvidence": null
+            },
+            "cp": {
+              "reference": 620,
+              "errors": 93,
+              "cpwer": 15,
+              "speakers": 2
+            },
+            "rawWER": 24.03,
+            "editTypes": {
+              "deletions": 66,
+              "substitutions": 50,
+              "insertions": 33
+            }
+          }
+        }
+      ],
+      "scope": "native word timestamps and anonymous speakers; includes PCM and model startup, excludes application queue"
+    }
+  ],
+  "diarAMI": [
+    {
+      "case": "ES2004a",
+      "family": "ami",
+      "scope": "human AMI timed speaker segments; no forgiveness collar, includes overlap",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.5651918,
+      "diarizationSeconds": 4.5506779,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 35.282,
+            "falseAlarmSeconds": 0.033,
+            "confusionSeconds": 0.296,
+            "speakerErrorRate": 24.55,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 10.01,
+            "detectedOverlapSeconds": 9.977,
+            "overlapRecall": 36.24,
+            "overlapPrecision": 99.67,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 96
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 33.996,
+            "falseAlarmSeconds": 0.067,
+            "confusionSeconds": 0.356,
+            "speakerErrorRate": 23.73,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 10.69,
+            "detectedOverlapSeconds": 10.623,
+            "overlapRecall": 38.59,
+            "overlapPrecision": 99.37,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 97
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 32.854,
+            "falseAlarmSeconds": 0.105,
+            "confusionSeconds": 0.386,
+            "speakerErrorRate": 22.99,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 11.35,
+            "detectedOverlapSeconds": 11.245,
+            "overlapRecall": 40.85,
+            "overlapPrecision": 99.07,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 404,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 102
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 35.742,
+            "falseAlarmSeconds": 0.033,
+            "confusionSeconds": 0.156,
+            "speakerErrorRate": 24.78,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 9.83,
+            "detectedOverlapSeconds": 9.797,
+            "overlapRecall": 35.59,
+            "overlapPrecision": 99.66,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 94
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 34.27,
+            "falseAlarmSeconds": 0.051,
+            "confusionSeconds": 0.326,
+            "speakerErrorRate": 23.89,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 10.54,
+            "detectedOverlapSeconds": 10.489,
+            "overlapRecall": 38.1,
+            "overlapPrecision": 99.52,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 97
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 24.586,
+            "falseAlarmSeconds": 1.427,
+            "confusionSeconds": 0.958,
+            "speakerErrorRate": 18.6,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 14.83,
+            "detectedOverlapSeconds": 13.969,
+            "overlapRecall": 50.75,
+            "overlapPrecision": 94.19,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 416,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 112
+          }
+        }
+      ]
+    },
+    {
+      "case": "ES2011a",
+      "family": "ami",
+      "scope": "human AMI timed speaker segments; no forgiveness collar, includes overlap",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.5228663,
+      "diarizationSeconds": 4.4853725,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 64.431,
+            "falseAlarmSeconds": 0.318,
+            "confusionSeconds": 0.76,
+            "speakerErrorRate": 37.6,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 16.46,
+            "detectedOverlapSeconds": 16.188,
+            "overlapRecall": 37.75,
+            "overlapPrecision": 98.35,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 399,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 148
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 59.997,
+            "falseAlarmSeconds": 0.464,
+            "confusionSeconds": 1.533,
+            "speakerErrorRate": 35.58,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 19,
+            "detectedOverlapSeconds": 18.656,
+            "overlapRecall": 43.5,
+            "overlapPrecision": 98.19,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 401,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 154
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 54.045,
+            "falseAlarmSeconds": 2.662,
+            "confusionSeconds": 3.279,
+            "speakerErrorRate": 34.43,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 23.8,
+            "detectedOverlapSeconds": 21.718,
+            "overlapRecall": 50.64,
+            "overlapPrecision": 91.25,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 408,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 163
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 66.961,
+            "falseAlarmSeconds": 0.248,
+            "confusionSeconds": 0.044,
+            "speakerErrorRate": 38.6,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 15.07,
+            "detectedOverlapSeconds": 14.852,
+            "overlapRecall": 34.63,
+            "overlapPrecision": 98.55,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 396,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 141
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 60.765,
+            "falseAlarmSeconds": 0.412,
+            "confusionSeconds": 1.508,
+            "speakerErrorRate": 35.98,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 18.63,
+            "detectedOverlapSeconds": 18.308,
+            "overlapRecall": 42.69,
+            "overlapPrecision": 98.27,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 400,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 154
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 49.313,
+            "falseAlarmSeconds": 2.39,
+            "confusionSeconds": 2.033,
+            "speakerErrorRate": 30.84,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 23.29,
+            "detectedOverlapSeconds": 21.621,
+            "overlapRecall": 50.42,
+            "overlapPrecision": 92.83,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 420,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 169
+          }
+        }
+      ]
+    },
+    {
+      "case": "ES2009a",
+      "family": "ami",
+      "scope": "human AMI timed speaker segments; no forgiveness collar, includes overlap",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.5240149,
+      "diarizationSeconds": 4.489874,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 45.139,
+            "falseAlarmSeconds": 0.439,
+            "confusionSeconds": 0.332,
+            "speakerErrorRate": 32.75,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 11.11,
+            "detectedOverlapSeconds": 10.939,
+            "overlapRecall": 42.86,
+            "overlapPrecision": 98.46,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 357,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 104
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 42.823,
+            "falseAlarmSeconds": 0.803,
+            "confusionSeconds": 0.352,
+            "speakerErrorRate": 31.37,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 12.55,
+            "detectedOverlapSeconds": 12.165,
+            "overlapRecall": 47.67,
+            "overlapPrecision": 96.93,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 361,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 110
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 40.123,
+            "falseAlarmSeconds": 1.503,
+            "confusionSeconds": 0.203,
+            "speakerErrorRate": 29.84,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 13.45,
+            "detectedOverlapSeconds": 12.943,
+            "overlapRecall": 50.72,
+            "overlapPrecision": 96.23,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 366,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 113
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 46.051,
+            "falseAlarmSeconds": 0.371,
+            "confusionSeconds": 0.112,
+            "speakerErrorRate": 33.19,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 10.48,
+            "detectedOverlapSeconds": 10.349,
+            "overlapRecall": 40.55,
+            "overlapPrecision": 98.75,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 357,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 100
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 43.333,
+            "falseAlarmSeconds": 0.753,
+            "confusionSeconds": 0.322,
+            "speakerErrorRate": 31.67,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 12.17,
+            "detectedOverlapSeconds": 11.805,
+            "overlapRecall": 46.26,
+            "overlapPrecision": 97,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 360,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 108
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 35.873,
+            "falseAlarmSeconds": 3.593,
+            "confusionSeconds": 0.604,
+            "speakerErrorRate": 28.58,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 16.84,
+            "detectedOverlapSeconds": 14.986,
+            "overlapRecall": 58.72,
+            "overlapPrecision": 88.99,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 369,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 120
+          }
+        }
+      ]
+    }
+  ],
+  "diarMap": [
+    {
+      "case": "q2nc1",
+      "family": "maptask",
+      "scope": "MapTask timed-unit activity proxy; not standard DER",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.8469339,
+      "diarizationSeconds": 4.0309937,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 3.314,
+            "falseAlarmSeconds": 2.118,
+            "confusionSeconds": 0.013,
+            "speakerErrorRate": 8.83,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.34,
+            "detectedOverlapSeconds": 0.091,
+            "overlapRecall": 54.69,
+            "overlapPrecision": 26.76,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 2.594,
+            "falseAlarmSeconds": 2.818,
+            "confusionSeconds": 0.053,
+            "speakerErrorRate": 8.86,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.58,
+            "detectedOverlapSeconds": 0.109,
+            "overlapRecall": 65.2,
+            "overlapPrecision": 18.71,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 2.19,
+            "falseAlarmSeconds": 3.543,
+            "confusionSeconds": 0.043,
+            "speakerErrorRate": 9.37,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.85,
+            "detectedOverlapSeconds": 0.111,
+            "overlapRecall": 66.59,
+            "overlapPrecision": 13.04,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 3.437,
+            "falseAlarmSeconds": 1.911,
+            "confusionSeconds": 0.015,
+            "speakerErrorRate": 8.7,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.2,
+            "detectedOverlapSeconds": 0.088,
+            "overlapRecall": 52.64,
+            "overlapPrecision": 43.8,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 2.757,
+            "falseAlarmSeconds": 2.59,
+            "confusionSeconds": 0.053,
+            "speakerErrorRate": 8.76,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.49,
+            "detectedOverlapSeconds": 0.099,
+            "overlapRecall": 59.19,
+            "overlapPrecision": 20.1,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 0.641,
+            "falseAlarmSeconds": 11.924,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 20.37,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 2.1,
+            "detectedOverlapSeconds": 0.166,
+            "overlapRecall": 100,
+            "overlapPrecision": 7.92,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 4
+          }
+        }
+      ]
+    },
+    {
+      "case": "q3ec4",
+      "family": "maptask",
+      "scope": "MapTask timed-unit activity proxy; not standard DER",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.8197036,
+      "diarizationSeconds": 4.2716953,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.571,
+            "falseAlarmSeconds": 5.647,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 10.28,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 3.67,
+            "detectedOverlapSeconds": 2.647,
+            "overlapRecall": 90.94,
+            "overlapPrecision": 72.12,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.357,
+            "falseAlarmSeconds": 6.593,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 11.32,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 4.08,
+            "detectedOverlapSeconds": 2.699,
+            "overlapRecall": 92.72,
+            "overlapPrecision": 66.14,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.101,
+            "falseAlarmSeconds": 7.487,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 12.23,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 4.57,
+            "detectedOverlapSeconds": 2.774,
+            "overlapRecall": 95.32,
+            "overlapPrecision": 60.71,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 36
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.729,
+            "falseAlarmSeconds": 5.345,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 10.08,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 3.48,
+            "detectedOverlapSeconds": 2.607,
+            "overlapRecall": 89.57,
+            "overlapPrecision": 74.91,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.416,
+            "falseAlarmSeconds": 6.422,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 11.17,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 4.02,
+            "detectedOverlapSeconds": 2.679,
+            "overlapRecall": 92.05,
+            "overlapPrecision": 66.64,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 0.503,
+            "falseAlarmSeconds": 15.828,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 23.27,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 5.81,
+            "detectedOverlapSeconds": 2.746,
+            "overlapRecall": 94.35,
+            "overlapPrecision": 47.27,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 293,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        }
+      ]
+    },
+    {
+      "case": "q4nc4",
+      "family": "maptask",
+      "scope": "MapTask timed-unit activity proxy; not standard DER",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.8221856,
+      "diarizationSeconds": 3.996773,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.753,
+            "falseAlarmSeconds": 9.55,
+            "confusionSeconds": 0.03,
+            "speakerErrorRate": 10.16,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 13.4,
+            "detectedOverlapSeconds": 8.996,
+            "overlapRecall": 96.91,
+            "overlapPrecision": 67.13,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 555,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 124
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.107,
+            "falseAlarmSeconds": 11.725,
+            "confusionSeconds": 0.08,
+            "speakerErrorRate": 11.58,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 15.29,
+            "detectedOverlapSeconds": 9.096,
+            "overlapRecall": 97.98,
+            "overlapPrecision": 59.49,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 557,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 0.925,
+            "falseAlarmSeconds": 13.723,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 13.14,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 17.06,
+            "detectedOverlapSeconds": 9.173,
+            "overlapRecall": 98.81,
+            "overlapPrecision": 53.77,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 557,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.936,
+            "falseAlarmSeconds": 8.663,
+            "confusionSeconds": 0.048,
+            "speakerErrorRate": 9.55,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 12.69,
+            "detectedOverlapSeconds": 8.898,
+            "overlapRecall": 95.86,
+            "overlapPrecision": 70.12,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 555,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 124
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.135,
+            "falseAlarmSeconds": 11.203,
+            "confusionSeconds": 0.1,
+            "speakerErrorRate": 11.15,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 14.89,
+            "detectedOverlapSeconds": 9.088,
+            "overlapRecall": 97.9,
+            "overlapPrecision": 61.03,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 557,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 0.293,
+            "falseAlarmSeconds": 22.02,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 20.01,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 20.78,
+            "detectedOverlapSeconds": 9.283,
+            "overlapRecall": 100,
+            "overlapPrecision": 44.67,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 558,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        }
+      ]
+    }
+  ],
+  "adaptiveAMI": [
+    {
+      "case": "ES2004a",
+      "family": "ami",
+      "scope": "human AMI timed speaker segments; no forgiveness collar, includes overlap",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.4853186,
+      "diarizationSeconds": 2.5445039,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 35.282,
+            "falseAlarmSeconds": 0.033,
+            "confusionSeconds": 0.296,
+            "speakerErrorRate": 24.55,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 10.01,
+            "detectedOverlapSeconds": 9.977,
+            "overlapRecall": 36.24,
+            "overlapPrecision": 99.67,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 96
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 33.996,
+            "falseAlarmSeconds": 0.067,
+            "confusionSeconds": 0.356,
+            "speakerErrorRate": 23.73,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 10.69,
+            "detectedOverlapSeconds": 10.623,
+            "overlapRecall": 38.59,
+            "overlapPrecision": 99.37,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 97
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 32.854,
+            "falseAlarmSeconds": 0.105,
+            "confusionSeconds": 0.386,
+            "speakerErrorRate": 22.99,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 11.35,
+            "detectedOverlapSeconds": 11.245,
+            "overlapRecall": 40.85,
+            "overlapPrecision": 99.07,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 404,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 102
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 35.742,
+            "falseAlarmSeconds": 0.033,
+            "confusionSeconds": 0.156,
+            "speakerErrorRate": 24.78,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 9.83,
+            "detectedOverlapSeconds": 9.797,
+            "overlapRecall": 35.59,
+            "overlapPrecision": 99.66,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 94
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 34.27,
+            "falseAlarmSeconds": 0.051,
+            "confusionSeconds": 0.326,
+            "speakerErrorRate": 23.89,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 10.54,
+            "detectedOverlapSeconds": 10.489,
+            "overlapRecall": 38.1,
+            "overlapPrecision": 99.52,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 97
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 24.586,
+            "falseAlarmSeconds": 1.427,
+            "confusionSeconds": 0.958,
+            "speakerErrorRate": 18.6,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 14.83,
+            "detectedOverlapSeconds": 13.969,
+            "overlapRecall": 50.75,
+            "overlapPrecision": 94.19,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 416,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 112
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-sensitive"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 33.964,
+            "falseAlarmSeconds": 0.105,
+            "confusionSeconds": 0.296,
+            "speakerErrorRate": 23.7,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 11.35,
+            "detectedOverlapSeconds": 11.245,
+            "overlapRecall": 40.85,
+            "overlapPrecision": 99.07,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 404,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 102
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-pad"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 31.36,
+            "falseAlarmSeconds": 0.791,
+            "confusionSeconds": 0.33,
+            "speakerErrorRate": 22.4,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 14.51,
+            "detectedOverlapSeconds": 13.719,
+            "overlapRecall": 49.84,
+            "overlapPrecision": 94.55,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 406,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 112
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-edge"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 24.586,
+            "falseAlarmSeconds": 1.427,
+            "confusionSeconds": 0.958,
+            "speakerErrorRate": 18.6,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 14.83,
+            "detectedOverlapSeconds": 13.969,
+            "overlapRecall": 50.75,
+            "overlapPrecision": 94.19,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 416,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 112
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-overlap"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 145.029,
+            "missSeconds": 31.36,
+            "falseAlarmSeconds": 0.791,
+            "confusionSeconds": 0.33,
+            "speakerErrorRate": 22.4,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.527,
+            "predictedOverlapSeconds": 14.51,
+            "detectedOverlapSeconds": 13.719,
+            "overlapRecall": 49.84,
+            "overlapPrecision": 94.55,
+            "referenceWordUnits": 434,
+            "speakerCoveredWordUnits": 406,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 112
+          }
+        }
+      ]
+    },
+    {
+      "case": "ES2011a",
+      "family": "ami",
+      "scope": "human AMI timed speaker segments; no forgiveness collar, includes overlap",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.4588224,
+      "diarizationSeconds": 2.3306862,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 64.431,
+            "falseAlarmSeconds": 0.318,
+            "confusionSeconds": 0.76,
+            "speakerErrorRate": 37.6,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 16.46,
+            "detectedOverlapSeconds": 16.188,
+            "overlapRecall": 37.75,
+            "overlapPrecision": 98.35,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 399,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 148
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 59.997,
+            "falseAlarmSeconds": 0.464,
+            "confusionSeconds": 1.533,
+            "speakerErrorRate": 35.58,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 19,
+            "detectedOverlapSeconds": 18.656,
+            "overlapRecall": 43.5,
+            "overlapPrecision": 98.19,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 401,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 154
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 54.045,
+            "falseAlarmSeconds": 2.662,
+            "confusionSeconds": 3.279,
+            "speakerErrorRate": 34.43,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 23.8,
+            "detectedOverlapSeconds": 21.718,
+            "overlapRecall": 50.64,
+            "overlapPrecision": 91.25,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 408,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 163
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 66.961,
+            "falseAlarmSeconds": 0.248,
+            "confusionSeconds": 0.044,
+            "speakerErrorRate": 38.6,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 15.07,
+            "detectedOverlapSeconds": 14.852,
+            "overlapRecall": 34.63,
+            "overlapPrecision": 98.55,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 396,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 141
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 60.765,
+            "falseAlarmSeconds": 0.412,
+            "confusionSeconds": 1.508,
+            "speakerErrorRate": 35.98,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 18.63,
+            "detectedOverlapSeconds": 18.308,
+            "overlapRecall": 42.69,
+            "overlapPrecision": 98.27,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 400,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 154
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 49.313,
+            "falseAlarmSeconds": 2.39,
+            "confusionSeconds": 2.033,
+            "speakerErrorRate": 30.84,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 23.29,
+            "detectedOverlapSeconds": 21.621,
+            "overlapRecall": 50.42,
+            "overlapPrecision": 92.83,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 420,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 169
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-sensitive"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 57.185,
+            "falseAlarmSeconds": 2.662,
+            "confusionSeconds": 3.199,
+            "speakerErrorRate": 36.19,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 23.24,
+            "detectedOverlapSeconds": 21.158,
+            "overlapRecall": 49.34,
+            "overlapPrecision": 91.04,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 402,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 163
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-pad"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 58.239,
+            "falseAlarmSeconds": 1.916,
+            "confusionSeconds": 1.645,
+            "speakerErrorRate": 35.47,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 22.53,
+            "detectedOverlapSeconds": 20.985,
+            "overlapRecall": 48.93,
+            "overlapPrecision": 93.14,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 168
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-edge"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 49.313,
+            "falseAlarmSeconds": 2.39,
+            "confusionSeconds": 2.033,
+            "speakerErrorRate": 30.84,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 23.29,
+            "detectedOverlapSeconds": 21.621,
+            "overlapRecall": 50.42,
+            "overlapPrecision": 92.83,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 420,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 169
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-overlap"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 174.223,
+            "missSeconds": 58.239,
+            "falseAlarmSeconds": 1.916,
+            "confusionSeconds": 1.645,
+            "speakerErrorRate": 35.47,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 42.886,
+            "predictedOverlapSeconds": 22.53,
+            "detectedOverlapSeconds": 20.985,
+            "overlapRecall": 48.93,
+            "overlapPrecision": 93.14,
+            "referenceWordUnits": 446,
+            "speakerCoveredWordUnits": 403,
+            "referenceOverlapWordUnits": 224,
+            "detectedOverlapWordUnits": 168
+          }
+        }
+      ]
+    },
+    {
+      "case": "ES2009a",
+      "family": "ami",
+      "scope": "human AMI timed speaker segments; no forgiveness collar, includes overlap",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.4603288,
+      "diarizationSeconds": 2.3419100999999998,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 45.139,
+            "falseAlarmSeconds": 0.439,
+            "confusionSeconds": 0.332,
+            "speakerErrorRate": 32.75,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 11.11,
+            "detectedOverlapSeconds": 10.939,
+            "overlapRecall": 42.86,
+            "overlapPrecision": 98.46,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 357,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 104
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 42.823,
+            "falseAlarmSeconds": 0.803,
+            "confusionSeconds": 0.352,
+            "speakerErrorRate": 31.37,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 12.55,
+            "detectedOverlapSeconds": 12.165,
+            "overlapRecall": 47.67,
+            "overlapPrecision": 96.93,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 361,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 110
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 40.123,
+            "falseAlarmSeconds": 1.503,
+            "confusionSeconds": 0.203,
+            "speakerErrorRate": 29.84,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 13.45,
+            "detectedOverlapSeconds": 12.943,
+            "overlapRecall": 50.72,
+            "overlapPrecision": 96.23,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 366,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 113
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 46.051,
+            "falseAlarmSeconds": 0.371,
+            "confusionSeconds": 0.112,
+            "speakerErrorRate": 33.19,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 10.48,
+            "detectedOverlapSeconds": 10.349,
+            "overlapRecall": 40.55,
+            "overlapPrecision": 98.75,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 357,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 100
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 43.333,
+            "falseAlarmSeconds": 0.753,
+            "confusionSeconds": 0.322,
+            "speakerErrorRate": 31.67,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 12.17,
+            "detectedOverlapSeconds": 11.805,
+            "overlapRecall": 46.26,
+            "overlapPrecision": 97,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 360,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 108
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 35.873,
+            "falseAlarmSeconds": 3.593,
+            "confusionSeconds": 0.604,
+            "speakerErrorRate": 28.58,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 16.84,
+            "detectedOverlapSeconds": 14.986,
+            "overlapRecall": 58.72,
+            "overlapPrecision": 88.99,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 369,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 120
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-sensitive"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 42.265,
+            "falseAlarmSeconds": 1.415,
+            "confusionSeconds": 0.143,
+            "speakerErrorRate": 31.26,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 13.21,
+            "detectedOverlapSeconds": 12.713,
+            "overlapRecall": 49.82,
+            "overlapPrecision": 96.24,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 361,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 113
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-pad"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 40.571,
+            "falseAlarmSeconds": 2.561,
+            "confusionSeconds": 0.442,
+            "speakerErrorRate": 31.08,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 16.22,
+            "detectedOverlapSeconds": 14.521,
+            "overlapRecall": 56.9,
+            "overlapPrecision": 89.53,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 363,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 120
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-edge"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 35.873,
+            "falseAlarmSeconds": 3.593,
+            "confusionSeconds": 0.604,
+            "speakerErrorRate": 28.58,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 16.84,
+            "detectedOverlapSeconds": 14.986,
+            "overlapRecall": 58.72,
+            "overlapPrecision": 88.99,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 369,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 120
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-overlap"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 140.2,
+            "missSeconds": 40.571,
+            "falseAlarmSeconds": 2.561,
+            "confusionSeconds": 0.442,
+            "speakerErrorRate": 31.08,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 25.52,
+            "predictedOverlapSeconds": 16.22,
+            "detectedOverlapSeconds": 14.521,
+            "overlapRecall": 56.9,
+            "overlapPrecision": 89.53,
+            "referenceWordUnits": 388,
+            "speakerCoveredWordUnits": 363,
+            "referenceOverlapWordUnits": 144,
+            "detectedOverlapWordUnits": 120
+          }
+        }
+      ]
+    }
+  ],
+  "adaptiveMap": [
+    {
+      "case": "q2nc1",
+      "family": "maptask",
+      "scope": "MapTask timed-unit activity proxy; not standard DER",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.422989,
+      "diarizationSeconds": 2.163307,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 3.314,
+            "falseAlarmSeconds": 2.118,
+            "confusionSeconds": 0.013,
+            "speakerErrorRate": 8.83,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.34,
+            "detectedOverlapSeconds": 0.091,
+            "overlapRecall": 54.69,
+            "overlapPrecision": 26.76,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 2.594,
+            "falseAlarmSeconds": 2.818,
+            "confusionSeconds": 0.053,
+            "speakerErrorRate": 8.86,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.58,
+            "detectedOverlapSeconds": 0.109,
+            "overlapRecall": 65.2,
+            "overlapPrecision": 18.71,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 2.19,
+            "falseAlarmSeconds": 3.543,
+            "confusionSeconds": 0.043,
+            "speakerErrorRate": 9.37,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.85,
+            "detectedOverlapSeconds": 0.111,
+            "overlapRecall": 66.59,
+            "overlapPrecision": 13.04,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 3.437,
+            "falseAlarmSeconds": 1.911,
+            "confusionSeconds": 0.015,
+            "speakerErrorRate": 8.7,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.2,
+            "detectedOverlapSeconds": 0.088,
+            "overlapRecall": 52.64,
+            "overlapPrecision": 43.8,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 2.757,
+            "falseAlarmSeconds": 2.59,
+            "confusionSeconds": 0.053,
+            "speakerErrorRate": 8.76,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.49,
+            "detectedOverlapSeconds": 0.099,
+            "overlapRecall": 59.19,
+            "overlapPrecision": 20.1,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 0.641,
+            "falseAlarmSeconds": 11.924,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 20.37,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 2.1,
+            "detectedOverlapSeconds": 0.166,
+            "overlapRecall": 100,
+            "overlapPrecision": 7.92,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 4
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-sensitive"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 3.294,
+            "falseAlarmSeconds": 2.578,
+            "confusionSeconds": 0.013,
+            "speakerErrorRate": 9.54,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.82,
+            "detectedOverlapSeconds": 0.111,
+            "overlapRecall": 66.59,
+            "overlapPrecision": 13.51,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-pad"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 3.239,
+            "falseAlarmSeconds": 3.562,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 11.03,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 1.86,
+            "detectedOverlapSeconds": 0.166,
+            "overlapRecall": 100,
+            "overlapPrecision": 8.95,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 4
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-edge"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 3.314,
+            "falseAlarmSeconds": 2.118,
+            "confusionSeconds": 0.013,
+            "speakerErrorRate": 8.83,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.34,
+            "detectedOverlapSeconds": 0.091,
+            "overlapRecall": 54.69,
+            "overlapPrecision": 26.76,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-overlap"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 61.666,
+            "missSeconds": 3.314,
+            "falseAlarmSeconds": 2.118,
+            "confusionSeconds": 0.013,
+            "speakerErrorRate": 8.83,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 0.166,
+            "predictedOverlapSeconds": 0.34,
+            "detectedOverlapSeconds": 0.091,
+            "overlapRecall": 54.69,
+            "overlapPrecision": 26.76,
+            "referenceWordUnits": 233,
+            "speakerCoveredWordUnits": 232,
+            "referenceOverlapWordUnits": 4,
+            "detectedOverlapWordUnits": 2
+          }
+        }
+      ]
+    },
+    {
+      "case": "q3ec4",
+      "family": "maptask",
+      "scope": "MapTask timed-unit activity proxy; not standard DER",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.4013558,
+      "diarizationSeconds": 2.1504884,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.571,
+            "falseAlarmSeconds": 5.647,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 10.28,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 3.67,
+            "detectedOverlapSeconds": 2.647,
+            "overlapRecall": 90.94,
+            "overlapPrecision": 72.12,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.357,
+            "falseAlarmSeconds": 6.593,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 11.32,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 4.08,
+            "detectedOverlapSeconds": 2.699,
+            "overlapRecall": 92.72,
+            "overlapPrecision": 66.14,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.101,
+            "falseAlarmSeconds": 7.487,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 12.23,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 4.57,
+            "detectedOverlapSeconds": 2.774,
+            "overlapRecall": 95.32,
+            "overlapPrecision": 60.71,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 36
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.729,
+            "falseAlarmSeconds": 5.345,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 10.08,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 3.48,
+            "detectedOverlapSeconds": 2.607,
+            "overlapRecall": 89.57,
+            "overlapPrecision": 74.91,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.416,
+            "falseAlarmSeconds": 6.422,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 11.17,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 4.02,
+            "detectedOverlapSeconds": 2.679,
+            "overlapRecall": 92.05,
+            "overlapPrecision": 66.64,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 0.503,
+            "falseAlarmSeconds": 15.828,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 23.27,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 5.81,
+            "detectedOverlapSeconds": 2.746,
+            "overlapRecall": 94.35,
+            "overlapPrecision": 47.27,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 293,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-sensitive"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.444,
+            "falseAlarmSeconds": 6.4,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 11.17,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 4.55,
+            "detectedOverlapSeconds": 2.774,
+            "overlapRecall": 95.32,
+            "overlapPrecision": 60.97,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 36
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-pad"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.472,
+            "falseAlarmSeconds": 7.408,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 12.65,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 5.53,
+            "detectedOverlapSeconds": 2.746,
+            "overlapRecall": 94.35,
+            "overlapPrecision": 49.66,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-edge"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.571,
+            "falseAlarmSeconds": 5.647,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 10.28,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 3.67,
+            "detectedOverlapSeconds": 2.647,
+            "overlapRecall": 90.94,
+            "overlapPrecision": 72.12,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-overlap"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 70.194,
+            "missSeconds": 1.571,
+            "falseAlarmSeconds": 5.647,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 10.28,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 2.91,
+            "predictedOverlapSeconds": 3.67,
+            "detectedOverlapSeconds": 2.647,
+            "overlapRecall": 90.94,
+            "overlapPrecision": 72.12,
+            "referenceWordUnits": 294,
+            "speakerCoveredWordUnits": 292,
+            "referenceOverlapWordUnits": 36,
+            "detectedOverlapWordUnits": 34
+          }
+        }
+      ]
+    },
+    {
+      "case": "q4nc4",
+      "family": "maptask",
+      "scope": "MapTask timed-unit activity proxy; not standard DER",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.4063967,
+      "diarizationSeconds": 2.1671278,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.753,
+            "falseAlarmSeconds": 9.55,
+            "confusionSeconds": 0.03,
+            "speakerErrorRate": 10.16,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 13.4,
+            "detectedOverlapSeconds": 8.996,
+            "overlapRecall": 96.91,
+            "overlapPrecision": 67.13,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 555,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 124
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.107,
+            "falseAlarmSeconds": 11.725,
+            "confusionSeconds": 0.08,
+            "speakerErrorRate": 11.58,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 15.29,
+            "detectedOverlapSeconds": 9.096,
+            "overlapRecall": 97.98,
+            "overlapPrecision": 59.49,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 557,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 0.925,
+            "falseAlarmSeconds": 13.723,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 13.14,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 17.06,
+            "detectedOverlapSeconds": 9.173,
+            "overlapRecall": 98.81,
+            "overlapPrecision": 53.77,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 557,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.936,
+            "falseAlarmSeconds": 8.663,
+            "confusionSeconds": 0.048,
+            "speakerErrorRate": 9.55,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 12.69,
+            "detectedOverlapSeconds": 8.898,
+            "overlapRecall": 95.86,
+            "overlapPrecision": 70.12,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 555,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 124
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.135,
+            "falseAlarmSeconds": 11.203,
+            "confusionSeconds": 0.1,
+            "speakerErrorRate": 11.15,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 14.89,
+            "detectedOverlapSeconds": 9.088,
+            "overlapRecall": 97.9,
+            "overlapPrecision": 61.03,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 557,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 0.293,
+            "falseAlarmSeconds": 22.02,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 20.01,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 20.78,
+            "detectedOverlapSeconds": 9.283,
+            "overlapRecall": 100,
+            "overlapPrecision": 44.67,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 558,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-sensitive"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.576,
+            "falseAlarmSeconds": 12.764,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 12.86,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 16.79,
+            "detectedOverlapSeconds": 9.173,
+            "overlapRecall": 98.81,
+            "overlapPrecision": 54.63,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 555,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-pad"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.466,
+            "falseAlarmSeconds": 16.013,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 15.68,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 20.15,
+            "detectedOverlapSeconds": 9.283,
+            "overlapRecall": 100,
+            "overlapPrecision": 46.07,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 555,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 125
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-edge"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.753,
+            "falseAlarmSeconds": 9.55,
+            "confusionSeconds": 0.03,
+            "speakerErrorRate": 10.16,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 13.4,
+            "detectedOverlapSeconds": 8.996,
+            "overlapRecall": 96.91,
+            "overlapPrecision": 67.13,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 555,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 124
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-overlap"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 111.502,
+            "missSeconds": 1.753,
+            "falseAlarmSeconds": 9.55,
+            "confusionSeconds": 0.03,
+            "speakerErrorRate": 10.16,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 9.283,
+            "predictedOverlapSeconds": 13.4,
+            "detectedOverlapSeconds": 8.996,
+            "overlapRecall": 96.91,
+            "overlapPrecision": 67.13,
+            "referenceWordUnits": 559,
+            "speakerCoveredWordUnits": 555,
+            "referenceOverlapWordUnits": 125,
+            "detectedOverlapWordUnits": 124
+          }
+        }
+      ]
+    }
+  ],
+  "adaptiveNew": [
+    {
+      "case": "ES2002a",
+      "family": "ami",
+      "scope": "human AMI timed speaker segments; no forgiveness collar, includes overlap",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.5549122,
+      "diarizationSeconds": 4.5066028,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 29.559,
+            "falseAlarmSeconds": 0.008,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 30.56,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 4.02,
+            "detectedOverlapSeconds": 4.02,
+            "overlapRecall": 30.58,
+            "overlapPrecision": 100,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 219,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 39
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 28.917,
+            "falseAlarmSeconds": 0.026,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 29.92,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 4.29,
+            "detectedOverlapSeconds": 4.282,
+            "overlapRecall": 32.58,
+            "overlapPrecision": 99.81,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 219,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 41
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 28.227,
+            "falseAlarmSeconds": 0.026,
+            "confusionSeconds": 0.006,
+            "speakerErrorRate": 29.21,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 4.59,
+            "detectedOverlapSeconds": 4.582,
+            "overlapRecall": 34.86,
+            "overlapPrecision": 99.83,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 220,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 43
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 29.911,
+            "falseAlarmSeconds": 0,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 30.92,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 3.93,
+            "detectedOverlapSeconds": 3.93,
+            "overlapRecall": 29.9,
+            "overlapPrecision": 100,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 219,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 39
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 29.109,
+            "falseAlarmSeconds": 0.018,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 30.11,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 4.22,
+            "detectedOverlapSeconds": 4.22,
+            "overlapRecall": 32.1,
+            "overlapPrecision": 100,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 219,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 40
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 21.206,
+            "falseAlarmSeconds": 1.225,
+            "confusionSeconds": 0.084,
+            "speakerErrorRate": 23.27,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 7.02,
+            "detectedOverlapSeconds": 6.419,
+            "overlapRecall": 48.83,
+            "overlapPrecision": 91.44,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 235,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 56
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-sensitive"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 28.997,
+            "falseAlarmSeconds": 0.016,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 29.99,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 4.59,
+            "detectedOverlapSeconds": 4.582,
+            "overlapRecall": 34.86,
+            "overlapPrecision": 99.83,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 219,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 43
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-pad"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 27.504,
+            "falseAlarmSeconds": 0.583,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 29.03,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 6.65,
+            "detectedOverlapSeconds": 6.075,
+            "overlapRecall": 46.22,
+            "overlapPrecision": 91.35,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 219,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 53
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-edge"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 29.559,
+            "falseAlarmSeconds": 0.008,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 30.56,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 4.02,
+            "detectedOverlapSeconds": 4.02,
+            "overlapRecall": 30.58,
+            "overlapPrecision": 100,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 219,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 39
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-overlap"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 96.741,
+            "missSeconds": 29.559,
+            "falseAlarmSeconds": 0.008,
+            "confusionSeconds": 0,
+            "speakerErrorRate": 30.56,
+            "referenceSpeakers": 2,
+            "predictedSpeakers": 2,
+            "matchedSpeakers": 2,
+            "referenceOverlapSeconds": 13.145,
+            "predictedOverlapSeconds": 4.02,
+            "detectedOverlapSeconds": 4.02,
+            "overlapRecall": 30.58,
+            "overlapPrecision": 100,
+            "referenceWordUnits": 243,
+            "speakerCoveredWordUnits": 219,
+            "referenceOverlapWordUnits": 73,
+            "detectedOverlapWordUnits": 39
+          }
+        }
+      ]
+    },
+    {
+      "case": "ES2006a",
+      "family": "ami",
+      "scope": "human AMI timed speaker segments; no forgiveness collar, includes overlap",
+      "audioSeconds": 120,
+      "modelLoadSeconds": 0.625454,
+      "diarizationSeconds": 4.5678135,
+      "variants": [
+        {
+          "config": {
+            "name": "default",
+            "offset": 0.5,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 73.513,
+            "falseAlarmSeconds": 0.008,
+            "confusionSeconds": 0.01,
+            "speakerErrorRate": 51.01,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 2.44,
+            "detectedOverlapSeconds": 2.44,
+            "overlapRecall": 8.76,
+            "overlapPrecision": 100,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 207,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 18
+          }
+        },
+        {
+          "config": {
+            "name": "sensitive",
+            "offset": 0.3499999940395355,
+            "onset": 0.4000000059604645,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 71.541,
+            "falseAlarmSeconds": 0.016,
+            "confusionSeconds": 0.02,
+            "speakerErrorRate": 49.65,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 2.81,
+            "detectedOverlapSeconds": 2.802,
+            "overlapRecall": 10.06,
+            "overlapPrecision": 99.72,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 208,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 20
+          }
+        },
+        {
+          "config": {
+            "name": "extra-sensitive",
+            "offset": 0.25,
+            "onset": 0.30000001192092896,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 69.789,
+            "falseAlarmSeconds": 0.044,
+            "confusionSeconds": 0.028,
+            "speakerErrorRate": 48.46,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 3.17,
+            "detectedOverlapSeconds": 3.144,
+            "overlapRecall": 11.29,
+            "overlapPrecision": 99.18,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 209,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 23
+          }
+        },
+        {
+          "config": {
+            "name": "strict",
+            "offset": 0.5,
+            "onset": 0.6000000238418579,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 74.615,
+            "falseAlarmSeconds": 0,
+            "confusionSeconds": 0.01,
+            "speakerErrorRate": 51.77,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 2.04,
+            "detectedOverlapSeconds": 2.04,
+            "overlapRecall": 7.33,
+            "overlapPrecision": 100,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 206,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 15
+          }
+        },
+        {
+          "config": {
+            "name": "hysteresis",
+            "offset": 0.3499999940395355,
+            "onset": 0.5,
+            "padOffset": 0,
+            "padOnset": 0
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 72.611,
+            "falseAlarmSeconds": 0.016,
+            "confusionSeconds": 0.01,
+            "speakerErrorRate": 50.39,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 2.58,
+            "detectedOverlapSeconds": 2.572,
+            "overlapRecall": 9.24,
+            "overlapPrecision": 99.69,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 208,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 18
+          }
+        },
+        {
+          "config": {
+            "name": "edge-pad",
+            "offset": 0.4000000059604645,
+            "onset": 0.44999998807907104,
+            "padOffset": 0.07999999821186066,
+            "padOnset": 0.07999999821186066
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 65.499,
+            "falseAlarmSeconds": 0.384,
+            "confusionSeconds": 0.286,
+            "speakerErrorRate": 45.9,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 3.37,
+            "detectedOverlapSeconds": 3.204,
+            "overlapRecall": 11.51,
+            "overlapPrecision": 95.07,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 214,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 22
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-sensitive"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 72.839,
+            "falseAlarmSeconds": 0.034,
+            "confusionSeconds": 0.01,
+            "speakerErrorRate": 50.56,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 3.14,
+            "detectedOverlapSeconds": 3.114,
+            "overlapRecall": 11.18,
+            "overlapPrecision": 99.17,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 208,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 22
+          }
+        },
+        {
+          "config": {
+            "name": "overlap-pad"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 72.839,
+            "falseAlarmSeconds": 0.174,
+            "confusionSeconds": 0.01,
+            "speakerErrorRate": 50.66,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 3.28,
+            "detectedOverlapSeconds": 3.114,
+            "overlapRecall": 11.18,
+            "overlapPrecision": 94.94,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 208,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 21
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-edge"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 65.499,
+            "falseAlarmSeconds": 0.384,
+            "confusionSeconds": 0.286,
+            "speakerErrorRate": 45.9,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 3.37,
+            "detectedOverlapSeconds": 3.204,
+            "overlapRecall": 11.51,
+            "overlapPrecision": 95.07,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 214,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 22
+          }
+        },
+        {
+          "config": {
+            "name": "count-gated-overlap"
+          },
+          "score": {
+            "referenceSpeakerSeconds": 144.155,
+            "missSeconds": 72.839,
+            "falseAlarmSeconds": 0.174,
+            "confusionSeconds": 0.01,
+            "speakerErrorRate": 50.66,
+            "referenceSpeakers": 4,
+            "predictedSpeakers": 4,
+            "matchedSpeakers": 4,
+            "referenceOverlapSeconds": 27.843,
+            "predictedOverlapSeconds": 3.28,
+            "detectedOverlapSeconds": 3.114,
+            "overlapRecall": 11.18,
+            "overlapPrecision": 94.94,
+            "referenceWordUnits": 234,
+            "speakerCoveredWordUnits": 208,
+            "referenceOverlapWordUnits": 70,
+            "detectedOverlapWordUnits": 21
+          }
+        }
+      ]
+    }
+  ],
+  "ortProbe": [
+    [
+      {
+        "case": "AMI-ES2004a",
+        "replica": "1",
+        "audioHash": "9ee222e9bbcda4d3b239eff39bc40559a0f4c22bbceeaff7e98383efcca71bc1",
+        "rms": 0.014766411855816841,
+        "trials": [
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.4508988999999999,
+            "seconds": 6.4558827,
+            "level": 3,
+            "words": 423,
+            "reference": 472,
+            "errors": 82,
+            "wer": 17.37,
+            "speed": 18.287,
+            "emptyFailure": false,
+            "digest": "f74a177fd9b55b580124"
+          },
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.3824756,
+            "seconds": 6.3468385,
+            "level": 2,
+            "words": 423,
+            "reference": 472,
+            "errors": 82,
+            "wer": 17.37,
+            "speed": 18.686,
+            "emptyFailure": false,
+            "digest": "5a1179392f4377bdedec"
+          },
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.2933246,
+            "seconds": 6.6668876,
+            "level": 1,
+            "words": 423,
+            "reference": 472,
+            "errors": 80,
+            "wer": 16.95,
+            "speed": 17.778,
+            "emptyFailure": false,
+            "digest": "f92f9a9f7b1e605365a6"
+          }
+        ]
+      },
+      {
+        "case": "MapTask-q2nc1",
+        "replica": "1",
+        "audioHash": "0ec82797539d7510edc6309834e1c7208636e85995b46549ca1c43d7f197abe8",
+        "rms": 0.007706747390329838,
+        "trials": [
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.3358082,
+            "seconds": 6.1457956,
+            "level": 3,
+            "words": 237,
+            "reference": 239,
+            "errors": 20,
+            "wer": 8.37,
+            "speed": 19.296,
+            "emptyFailure": false,
+            "digest": "ea22e5431fad56dfd3b5"
+          },
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.3627975,
+            "seconds": 6.2409068,
+            "level": 2,
+            "words": 236,
+            "reference": 239,
+            "errors": 20,
+            "wer": 8.37,
+            "speed": 19.008,
+            "emptyFailure": false,
+            "digest": "076042ca16d7931402a3"
+          },
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.3074434,
+            "seconds": 6.3952549,
+            "level": 1,
+            "words": 238,
+            "reference": 239,
+            "errors": 19,
+            "wer": 7.95,
+            "speed": 18.55,
+            "emptyFailure": false,
+            "digest": "09c87306b85bf82428c1"
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "case": "AMI-ES2004a",
+        "replica": "2",
+        "audioHash": "9ee222e9bbcda4d3b239eff39bc40559a0f4c22bbceeaff7e98383efcca71bc1",
+        "rms": 0.014766411855816841,
+        "trials": [
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.4642113,
+            "seconds": 5.0646475,
+            "level": 3,
+            "words": 423,
+            "reference": 472,
+            "errors": 82,
+            "wer": 17.37,
+            "speed": 23.342,
+            "emptyFailure": false,
+            "digest": "f74a177fd9b55b580124"
+          },
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.2823948,
+            "seconds": 5.0362625,
+            "level": 2,
+            "words": 423,
+            "reference": 472,
+            "errors": 82,
+            "wer": 17.37,
+            "speed": 23.488,
+            "emptyFailure": false,
+            "digest": "5a1179392f4377bdedec"
+          },
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.2931181999999999,
+            "seconds": 5.3132401,
+            "level": 1,
+            "words": 423,
+            "reference": 472,
+            "errors": 80,
+            "wer": 16.95,
+            "speed": 22.326,
+            "emptyFailure": false,
+            "digest": "f92f9a9f7b1e605365a6"
+          }
+        ]
+      },
+      {
+        "case": "MapTask-q2nc1",
+        "replica": "2",
+        "audioHash": "0ec82797539d7510edc6309834e1c7208636e85995b46549ca1c43d7f197abe8",
+        "rms": 0.007706747390329838,
+        "trials": [
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.2884413000000001,
+            "seconds": 4.7493375,
+            "level": 3,
+            "words": 237,
+            "reference": 239,
+            "errors": 20,
+            "wer": 8.37,
+            "speed": 24.855,
+            "emptyFailure": false,
+            "digest": "ea22e5431fad56dfd3b5"
+          },
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.3219199,
+            "seconds": 4.6943137,
+            "level": 2,
+            "words": 236,
+            "reference": 239,
+            "errors": 20,
+            "wer": 8.37,
+            "speed": 25.263,
+            "emptyFailure": false,
+            "digest": "076042ca16d7931402a3"
+          },
+          {
+            "avx2": true,
+            "avx512f": true,
+            "avx512vnni": true,
+            "modelLoadSeconds": 1.2894382,
+            "seconds": 5.130479,
+            "level": 1,
+            "words": 238,
+            "reference": 239,
+            "errors": 19,
+            "wer": 7.95,
+            "speed": 23.13,
+            "emptyFailure": false,
+            "digest": "09c87306b85bf82428c1"
+          }
+        ]
+      }
+    ]
+  ]
+}
