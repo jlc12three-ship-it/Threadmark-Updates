@@ -32,3 +32,49 @@ def targeted(app):
             if local is not None:return local
         x=audio[round(start*RATE):round(stop*RATE)]''')
     replace_once(app/'engine/run.py','"fallback_windows","gap_checks"','"fallback_windows","gap_checks","local_gap_attempts","local_gap_accepted","local_gap_audio_ms"')
+
+def brief(app):
+    p=app/'engine/run.py'
+    module=Path(__file__).with_name('brief_voice.py').read_text(encoding='utf8')
+    q=app/'engine/brief_voice.py'
+    assert not q.exists()
+    q.write_text(module,encoding='utf8')
+    replace_once(p,'        from reconcile import resolve_transitions\n        speakers = resolve_transitions(words, speakers, for_words)','''        from reconcile import resolve_transitions
+        speakers = resolve_transitions(words, speakers, for_words)
+        if args.language=="en":
+            from brief_voice import refine as refine_brief
+            speakers,brief_stats=refine_brief(audio,words,speakers,profiles.get("reference"),
+                paths["speakers"]/"embedding.onnx",overlaps=profiles.get("overlaps",()),activity=evidence_activity)''')
+    replace_once(p,'    if assisted is not None:\n        result["evidence"]["assistedReview"] = assisted','''    if args.speakers!=1 and args.language=="en":
+        result["evidence"]["briefCalibration"]=brief_stats
+    if assisted is not None:
+        result["evidence"]["assistedReview"] = assisted''')
+
+def batching(app):
+    p=app/'engine/rapid_backend.py'
+    code=Path(__file__).with_name('native_batch.txt').read_text(encoding='utf8')
+    replace_once(p,'    def _read(self,samples):',code+'\n    def _read(self,samples):')
+    replace_once(p,'        self.native_windows+=1\n        stream=self.native.create_stream()','''        self.native_windows+=1
+        cached=self._batch_read(x)
+        if cached is not None:return cached
+        stream=self.native.create_stream()''')
+    q=app/'engine/run.py'
+    replace_once(q,'        native=getattr(model,"native_rapid",False) is True\n        schedule=', '''        native=getattr(model,"native_rapid",False) is True
+        if (native and args.language=="en" and args.speakers==1 and 60<=duration<300
+                and THREADS==4 and os.getenv("THREADMARK_CPU_MODE","balanced")=="balanced"
+                and noise is None):
+            model.batch_enabled=True
+        schedule=''')
+    replace_once(q,'"fallback_windows","gap_checks"','"fallback_windows","gap_checks","batch_calls","batch_hits"')
+    p=app/'engine/transcription_overlap.py'
+    replace_once(p,'        elif inside is None or inside:\n            if (following is not None', '''        elif inside is None or inside:
+            if (native and getattr(model,"batch_enabled",False) and not getattr(model,"batch_cache",None)
+                    and following is not None and inside and following[2]
+                    and stop-start==WINDOW and following[1]-following[0]==WINDOW
+                    and isinstance(audio,(np.ndarray,AudioBlocks)) and side=="mix"):
+                # Use exactly the same acoustic preprocessing as read_words.
+                a=_level_quiet_turns(audio[round(start*SAMPLE_RATE):round(stop*SAMPLE_RATE)],start,inside)
+                l,r,s=following
+                b=_level_quiet_turns(audio[round(l*SAMPLE_RATE):round(r*SAMPLE_RATE)],l,s)
+                model.prefetch_pair(a,b)
+            if (following is not None''')

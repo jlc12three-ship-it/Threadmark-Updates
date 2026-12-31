@@ -1,0 +1,39 @@
+    def prefetch_pair(self,first,second):
+        """Bounded batched speculation; individually validate native timing."""
+        if not getattr(self,"batch_enabled",False) or getattr(self,"batch_cache",None):return
+        if len(first)!=len(second) or len(first)!=30*RATE:return
+        if not all(isinstance(x,np.ndarray) and x.ndim==1 and np.isfinite(x).all() for x in (first,second)):return
+        from inference import _available_bytes
+        if _available_bytes()<2*1024**3:return
+        import hashlib
+        values=[]
+        try:
+            streams=[]
+            for source in (first,second):
+                x=np.asarray(source,dtype=np.float32)
+                stream=self.native.create_stream()
+                stream.accept_waveform(RATE,x)
+                streams.append((stream,x,hashlib.sha256(x.tobytes()).digest()))
+            self.batch_calls=getattr(self,"batch_calls",0)+1
+            self.native.decode_streams([s for s,_,_ in streams])
+            for stream,x,digest in streams:
+                try:
+                    rows=aligned(stream.result,len(x)/RATE,x)
+                except AlignmentError:
+                    continue
+                if rows and lexical(rows[0]["text"]) and not rows[0]["text"].startswith(" "):
+                    rows[0]["text"]=" "+rows[0]["text"]
+                values.append((digest,rows))
+            self.batch_cache=dict(values)
+        except (RuntimeError,ValueError,TypeError,MemoryError,AttributeError,OSError):
+            self.batch_cache={}
+            self.batch_enabled=False
+
+    def _batch_read(self,x):
+        cache=getattr(self,"batch_cache",None)
+        if not cache:return None
+        import hashlib
+        key=hashlib.sha256(x.tobytes()).digest()
+        if key not in cache:return None
+        self.batch_hits=getattr(self,"batch_hits",0)+1
+        return cache.pop(key)
