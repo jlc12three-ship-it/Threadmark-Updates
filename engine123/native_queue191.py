@@ -42,7 +42,12 @@ class Queue:
         pcm=self.folder/f'native-{i}.pcm';out=self.folder/f'native-{i}.json';audio.astype('<f4').tofile(pcm)
         self.proc.stdin.write(json.dumps(dict(id=i,command='native',pcm=str(pcm),output=str(out)))+'\n');self.proc.stdin.flush()
         r=self.q.get(timeout=180)
-        if r.get('id')!=i or not r.get('ok'):raise RuntimeError('native queue request failed')
+        if r.get('id')!=i or not r.get('ok'):
+            marks=[]
+            for l in (self.folder/'queue-error.log').read_text(encoding='utf8',errors='replace').splitlines():
+                if l.startswith('NATIVE191_PHASE ') and l[16:].replace('_','').isalpha():marks.append(l)
+            print('NATIVE191_FAILURE_PHASES',marks[-18:],flush=True)
+            raise RuntimeError('native queue request failed')
         v=r['result'];raw=json.loads(out.read_text(encoding='utf8'))
         pcm.unlink();out.unlink()
         return raw,v,time.monotonic()-t

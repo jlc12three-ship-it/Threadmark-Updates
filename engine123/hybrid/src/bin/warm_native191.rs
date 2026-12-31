@@ -171,7 +171,7 @@ fn refine_segments(pcm:&str,out:&str,python:&str,script:&str,local_model:&str,de
  Ok(result)
 }
 
-fn native(a:&[String],cache:&mut Option<ParakeetTDT>)->Result<serde_json::Value,Box<dyn std::error::Error>>{
+fn native(a:&[String],cache:&mut Option<ParakeetTDT>,config:&ExecutionConfig)->Result<serde_json::Value,Box<dyn std::error::Error>>{
  if a.len()!=9{return Err("usage: draft conditioned diarizer pcm output budget coverage scratch".into());}
  let root=fs::canonicalize(&a[8])?;let input=fs::canonicalize(&a[4])?;let output=std::path::Path::new(&a[5]);
  if !root.is_dir()||!input.starts_with(&root)||!fs::canonicalize(output.parent().ok_or("missing output parent")?)?.starts_with(&root)||output.exists(){return Err("invalid scratch paths".into());}
@@ -181,7 +181,8 @@ fn native(a:&[String],cache:&mut Option<ParakeetTDT>)->Result<serde_json::Value,
  if data.is_empty()||data.len()%4!=0{return Err("invalid PCM".into());}
  let audio:Vec<f32>=data.chunks_exact(4).map(|c|f32::from_le_bytes(c.try_into().unwrap())).collect();
  if audio.iter().any(|x|!x.is_finite())||audio.len()>180*RATE{return Err("bad or overlong PCM".into());}
- let env=parakeet_rs::ort::init().build()?;let cfg=ExecutionConfig::new().with_environment(env);
+ let cfg=config.clone();
+ eprintln!("NATIVE191_PHASE PCM_OK");
  let draft_lane=||{
   let mut model=ParakeetTDT::from_pretrained_with_joint_config(&a[1],Some(cfg.clone().with_intra_threads(2)),Some(cfg.clone().with_intra_threads(1))).map_err(|e|e.to_string())?;
   let doc=model.transcribe_samples(audio.clone(),16000,1,Some(TimestampMode::Words)).map_err(|e|e.to_string())?;
@@ -198,10 +199,12 @@ fn native(a:&[String],cache:&mut Option<ParakeetTDT>)->Result<serde_json::Value,
   let probabilities=if std::env::var("TM_RAW_ACTIVITY").ok().as_deref()==Some("1"){Some(raw.outer_iter().map(|r|r.to_vec()).collect::<Vec<_>>())}else{None};
   Ok::<_,String>((model,segments,start.elapsed().as_secs_f64(),count,default_rows,probabilities))
  };
+ eprintln!("NATIVE191_PHASE LANES_START");
  let ((doc,draft_time),(diar,mut segments,diar_time,count,default_rows,probabilities))=std::thread::scope(|scope|{
   let handle=scope.spawn(draft_lane);let di=diar_lane();let dr=handle.join().map_err(|_|"draft worker panic".to_string())?;
   Ok::<_,String>((dr?,di?))
  })?;
+ eprintln!("NATIVE191_PHASE LANES_OK");
  if !doc.text.chars().any(|c|c.is_alphanumeric()){return Err("native draft produced no lexical speech".into());}
  let draft_words:Vec<_>=doc.tokens.iter().map(|w|serde_json::json!({"text":w.text,"start":w.start,"end":w.end})).collect();
  let anchors:Vec<_>=doc.tokens.iter().filter(|w|w.text.chars().any(|c|c.is_alphanumeric())).map(|w|((w.start as f64*RATE as f64).max(0.)as usize,(w.end as f64*RATE as f64).max(0.)as usize)).collect();
@@ -209,6 +212,7 @@ fn native(a:&[String],cache:&mut Option<ParakeetTDT>)->Result<serde_json::Value,
  if a.len()==11&&count>=3{segments=refine_segments(&a[4],&a[5],&a[8],&a[9],&a[10],&default_rows,&segments,audio.len())?;repair_applied=true;}
  let repair_seconds=repair_started.elapsed().as_secs_f64();
  let (cores,decode,uncertain,gaps)=if method=="coverage"{plan_coverage(&segments,&anchors,audio.len(),budget)}else{plan(&segments,&anchors,audio.len(),budget)};
+ eprintln!("NATIVE191_PHASE PLAN_OK");
  let prefill=start.elapsed().as_secs_f64();let mut selected=Vec::new();let cached=cache.is_some();let mut retained=cache.take();
  if !decode.is_empty(){
   let mut cond=match retained.take(){Some(model)=>model,None=>ParakeetTDT::from_pretrained_with_joint_config(&a[2],Some(cfg.clone().with_intra_threads(4)),Some(cfg.clone().with_intra_threads(1)))?};
@@ -230,6 +234,7 @@ fn native(a:&[String],cache:&mut Option<ParakeetTDT>)->Result<serde_json::Value,
   }
   retained=Some(model.threadmark_into_model());
  }
+ eprintln!("NATIVE191_PHASE CONDITIONED_OK");
  let turns:Vec<_>=segments.iter().map(|s|serde_json::json!({"start":s.start as f64/RATE as f64,"end":s.end as f64/RATE as f64,"speaker":s.speaker_id})).collect();
  let ranges=|xs:&[Span]|->Vec<_>{xs.iter().map(|s|[s.0 as f64/RATE as f64,s.1 as f64/RATE as f64]).collect()};
  fs::write(&a[5],serde_json::to_vec(&serde_json::json!({"draftText":doc.text,"draft":draft_words,"conditioned":selected,"diarization":turns,
@@ -240,6 +245,7 @@ fn native(a:&[String],cache:&mut Option<ParakeetTDT>)->Result<serde_json::Value,
  let mut model=match retained{Some(model)=>model,None=>ParakeetTDT::from_pretrained_with_joint_config(&a[2],Some(cfg.clone().with_intra_threads(4)),Some(cfg.clone().with_intra_threads(1)))?};
  model.set_speaker_targets(None);
  *cache=Some(model);
+ eprintln!("NATIVE191_PHASE NATIVE_OK");
  Ok(serde_json::json!({"ready":true,"reusedConditioned":reused,"reusedAcrossRecordings":cached,"nativeSeconds":start.elapsed().as_secs_f64()}))
 }
 fn main()->Result<(),Box<dyn std::error::Error>>{
@@ -248,6 +254,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  let a:Vec<_>=env::args().collect();
  if a.len()!=6||a[4]!="--queue"{return Err("usage: warm_native191 draft conditioned diarizer --queue scratch".into());}
  let root=fs::canonicalize(&a[5])?;if !root.is_dir(){return Err("invalid queue scratch".into());}
+ let env=parakeet_rs::ort::init().build()?;let config=ExecutionConfig::new().with_environment(env);
  let mut cache:Option<ParakeetTDT>=None;let mut last=0_u64;let mut current=false;
  packed_worker::reply(serde_json::json!({"ready":true}))?;
  for line in io::stdin().lock().lines(){
@@ -263,22 +270,22 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
      let output=Path::new(req["output"].as_str().ok_or("missing output")?);
      if output.exists()||!fs::canonicalize(output.parent().ok_or("missing output parent")?)?.starts_with(&root){return Err("output outside queue root or exists".into());}
      let args=vec![a[0].clone(),a[1].clone(),a[2].clone(),a[3].clone(),pcm.to_str().ok_or("nonunicode PCM")?.into(),output.to_str().ok_or("nonunicode output")?.into(),".20".into(),"coverage".into(),a[5].clone()];
-     current=false;let v=native(&args,&mut cache)?;current=true;Ok(v)
+     current=false;eprintln!("NATIVE191_PHASE REQUEST_NATIVE");let v=native(&args,&mut cache,&config)?;current=true;Ok(v)
     },
     Some("read")=>{
      if !current{return Err("packed read without a successful current recording".into());}
      let pcm=packed_worker::permitted(&root,&req["pcm"])?;let plan=packed_worker::permitted(&root,&req["plan"])?;
      let side=plan.with_extension("f32");if side.exists()&&!fs::canonicalize(&side)?.starts_with(&root){return Err("sidecar outside scratch".into());}
      let model=cache.as_mut().ok_or("no conditioned model")?;
-     let v=packed_worker::run(model,&pcm,&plan,req["mode"].as_str().ok_or("missing mode")?)?;
-     model.set_speaker_targets(None);Ok(v)
+     eprintln!("NATIVE191_PHASE PACKED_START");let v=packed_worker::run(model,&pcm,&plan,req["mode"].as_str().ok_or("missing mode")?)?;
+     model.set_speaker_targets(None);eprintln!("NATIVE191_PHASE PACKED_OK");Ok(v)
     },
     _=>Err("unknown queue command".into())
    }
   })();
   match result{
    Ok(v)=>packed_worker::reply(serde_json::json!({"id":id,"ok":true,"result":v}))?,
-   Err(_)=>{if let Some(m)=cache.as_mut(){m.set_speaker_targets(None);}
+   Err(e)=>{let name=e.to_string().to_lowercase();let category=if name.contains("environment"){"ENVIRONMENT"}else if name.contains("scratch")||name.contains("outside"){"PATH"}else if name.contains("model"){"MODEL"}else if name.contains("state"){"STATE"}else{"OTHER"};eprintln!("NATIVE191_PHASE ERROR_{}",category);if let Some(m)=cache.as_mut(){m.set_speaker_targets(None);}
     packed_worker::reply(serde_json::json!({"id":id,"ok":false,"error":"queue command failed"}))?;return Err("queue state discarded".into());}
   }
  }
