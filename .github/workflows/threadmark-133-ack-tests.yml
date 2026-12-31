@@ -1,0 +1,19 @@
+name: Threadmark short acknowledgement acoustic template prototype
+on:
+  push:
+    branches: [verify/threadmark-133-ack-tests]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install numpy==2.3.5 scipy==1.16.3
+      - run: python -u engine123/ack_templates133.py
