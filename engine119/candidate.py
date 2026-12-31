@@ -32,3 +32,20 @@ def targeted(app):
             if local is not None:return local
         x=audio[round(start*RATE):round(stop*RATE)]''')
     replace_once(app/'engine/run.py','"fallback_windows","gap_checks"','"fallback_windows","gap_checks","local_gap_attempts","local_gap_accepted","local_gap_audio_ms"')
+
+def brief(app):
+    p=app/'engine/run.py'
+    module=Path(__file__).with_name('brief_voice.py').read_text(encoding='utf8')
+    q=app/'engine/brief_voice.py'
+    assert not q.exists()
+    q.write_text(module,encoding='utf8')
+    replace_once(p,'        from reconcile import resolve_transitions\n        speakers = resolve_transitions(words, speakers, for_words)','''        from reconcile import resolve_transitions
+        speakers = resolve_transitions(words, speakers, for_words)
+        if args.language=="en":
+            from brief_voice import refine as refine_brief
+            speakers,brief_stats=refine_brief(audio,words,speakers,profiles.get("reference"),
+                paths["speakers"]/"embedding.onnx",overlaps=profiles.get("overlaps",()),activity=evidence_activity)''')
+    replace_once(p,'    if assisted is not None:\n        result["evidence"]["assistedReview"] = assisted','''    if args.speakers!=1 and args.language=="en":
+        result["evidence"]["briefCalibration"]=brief_stats
+    if assisted is not None:
+        result["evidence"]["assistedReview"] = assisted''')
