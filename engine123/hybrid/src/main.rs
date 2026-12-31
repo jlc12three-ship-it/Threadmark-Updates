@@ -53,8 +53,98 @@ fn plan(segs:&[SpeakerSegment],words:&[(usize,usize)],length:usize,budget:f32)->
  }
  (merge(cores),decode,uncertain.len(),gaps.len())
 }
+// Coverage-aware planner: measure voiced gaps inside turns, not merely complete
+// turns without tokens. Each core is charged for its actual context union.
+fn plan_coverage(segs:&[SpeakerSegment], words:&[(usize,usize)], length:usize,budget:f32)->(Vec<Span>,Vec<Span>,usize,usize){
+ let frame=RATE/40; // 25 ms; bounded at 7,200 frames per supported viewport.
+ let bins=(length+frame-1)/frame;
+ let mut speech=vec![0usize;bins];let mut voices=vec![0u64;bins];
+ for t in segs{
+  let a=(t.start as usize).min(length);let b=(t.end as usize).min(length);
+  if b<=a||t.speaker_id>=64{continue;}
+  let mask=1u64<<t.speaker_id;
+  for i in a/frame..((b+frame-1)/frame).min(bins){voices[i]|=mask;}
+ }
+ for(i,m)in voices.iter().enumerate(){speech[i]=m.count_ones()as usize;}
+ let mut cover=vec![false;bins];
+ let mut unclear=vec![0usize;bins];
+ let mut uncertain_words=0;
+ for &(a,b) in words{
+  let a=a.min(length);let b=b.max(a+1).min(length);
+  if b<=a{continue;}
+  let pad=RATE*7/100;
+  for i in a.saturating_sub(pad)/frame..((b+pad+frame-1)/frame).min(bins){cover[i]=true;}
+  let mut support=std::collections::BTreeMap::new();
+  for t in segs{let d=intersects(Span(a,b),Span(t.start as usize,t.end as usize));if d>0{*support.entry(t.speaker_id).or_insert(0usize)+=d;}}
+  let mut v:Vec<_>=support.values().copied().collect();v.sort_unstable_by(|a,b|b.cmp(a));
+  let denom=(b-a)as f64;
+  if (v.first().copied().unwrap_or(0)as f64/denom)<0.6 || (v.first().copied().unwrap_or(0).saturating_sub(v.get(1).copied().unwrap_or(0))as f64/denom)<0.35{
+   uncertain_words+=1;unclear[(a/frame).min(bins-1)]+=1;
+  }
+ }
+ // Discard tiny normal interword gaps; count contiguous uncovered voiced runs,
+ // including silence-separated subregions of long continuous speaker turns.
+ let mut missing=vec![false;bins];let mut start=None;let mut gap_runs=0;
+ for i in 0..=bins{
+  let gap=i<bins&&speech[i]>0&&!cover[i];
+  if gap&&start.is_none(){start=Some(i);}
+  if !gap{if let Some(a)=start.take(){if i-a>=7{
+   gap_runs+=1;missing[a..i].fill(true);
+  }}}
+ }
+ let cap=(length as f64*budget as f64).floor()as usize;
+ let mut candidates=Vec::new();
+ for a in (0..length).step_by(2*RATE){
+  let b=(a+2*RATE).min(length);let core=Span(a,b);
+  let mut risk=0.;
+  for i in a/frame..((b+frame-1)/frame).min(bins){
+   let dt=frame as f64/RATE as f64;
+   if missing[i]{risk+=2.2*dt;}
+   if speech[i]>=2{risk+=(0.8+0.25*(speech[i]-2)as f64)*dt;}
+   risk+=0.09*unclear[i]as f64;
+  }
+  if risk>=0.12{candidates.push((risk,core));}
+ }
+ let mut cores=Vec::new();let mut decode=Vec::new();
+ loop{
+  let mut best=None;
+  for (i,(risk,core)) in candidates.iter().enumerate(){
+   let ctx=Span(core.0.saturating_sub(RATE),(core.1+RATE).min(length));
+   let mut trial=decode.clone();trial.push(ctx);trial=merge(trial);
+   let cost=total(&trial);
+   if cost>cap{continue;}
+   let marginal=(cost-total(&decode))as f64/RATE as f64;
+   // Favor contiguous high-risk cores, but don't privilege low-value regions
+   // purely because their context has already been selected.
+   let priority=*risk/(0.75+marginal).powf(0.6);
+   if best.as_ref().map_or(true,|(v,_,_)|priority>*v){best=Some((priority,i,trial));}
+  }
+  if let Some((_,i,next))=best{decode=next;cores.push(candidates.remove(i).1);}else{break;}
+ }
+ (merge(cores),decode,uncertain_words,gap_runs)
+}
+#[cfg(test)]
+mod tests{
+ use super::*;
+ #[test]
+ fn missing_inside_long_turn(){
+  let segments=[SpeakerSegment{start:0,end:(10*RATE)as u64,speaker_id:0}];
+  let words:Vec<_>=(0..10).filter(|x|*x!=4&&*x!=5).map(|x|(x*RATE,x*RATE+9*RATE/10)).collect();
+  let(core,decode,_,g)=plan_coverage(&segments,&words,10*RATE,0.4);
+  assert!(g>=1);
+  assert!(core.iter().any(|s|intersects(*s,Span(4*RATE,6*RATE))>=RATE));
+  assert!(total(&decode)<=4*RATE);
+ }
+ #[test]
+ fn no_speech_no_work(){
+  let(c,d,_,g)=plan_coverage(&[],&[],10*RATE,0.2);
+  assert!(c.is_empty()&&d.is_empty()&&g==0);
+ }
+}
+
 fn main()->Result<(),Box<dyn std::error::Error>>{
- let a:Vec<_>=env::args().collect();if a.len()!=7{return Err("usage: draft conditioned diarizer pcm output budget".into());}
+ let a:Vec<_>=env::args().collect();if a.len()!=7&&a.len()!=8{return Err("usage: draft conditioned diarizer pcm output budget [coverage|original]".into());}
+ let method=a.get(7).map(String::as_str).unwrap_or("original");if method!="coverage"&&method!="original"{return Err("unknown planner".into());}
  let budget:f32=a[6].parse()?;if !(0.05..=0.5).contains(&budget){return Err("invalid budget".into());}
  let start=Instant::now();let data=fs::read(&a[4])?;
  if data.is_empty()||data.len()%4!=0{return Err("invalid PCM".into());}
@@ -82,7 +172,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  if !doc.text.chars().any(|c|c.is_alphanumeric()){return Err("native draft produced no lexical speech".into());}
  let draft_words:Vec<_>=doc.tokens.iter().map(|w|serde_json::json!({"text":w.text,"start":w.start,"end":w.end})).collect();
  let anchors:Vec<_>=doc.tokens.iter().filter(|w|w.text.chars().any(|c|c.is_alphanumeric())).map(|w|((w.start as f64*RATE as f64).max(0.)as usize,(w.end as f64*RATE as f64).max(0.)as usize)).collect();
- let (cores,decode,uncertain,gaps)=plan(&segments,&anchors,audio.len(),budget);
+ let (cores,decode,uncertain,gaps)=if method=="coverage"{plan_coverage(&segments,&anchors,audio.len(),budget)}else{plan(&segments,&anchors,audio.len(),budget)};
  let prefill=start.elapsed().as_secs_f64();let mut selected=Vec::new();
  if !decode.is_empty(){
   let cond=ParakeetTDT::from_pretrained_with_joint_config(&a[2],Some(cfg.clone().with_intra_threads(4)),Some(cfg.clone().with_intra_threads(1)))?;
@@ -106,6 +196,6 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  let ranges=|xs:&[Span]|->Vec<_>{xs.iter().map(|s|[s.0 as f64/RATE as f64,s.1 as f64/RATE as f64]).collect()};
  fs::write(&a[5],serde_json::to_vec(&serde_json::json!({"draftText":doc.text,"draft":draft_words,"conditioned":selected,"diarization":turns,
  "core":ranges(&cores),"decode":ranges(&decode),"decodeSeconds":total(&decode)as f64/RATE as f64,"draftSeconds":draft_time,
- "diarizationDoneSeconds":diar_time,"prefillSeconds":prefill,"seconds":start.elapsed().as_secs_f64(),"budget":budget,"detectedSpeakers":count,
+ "diarizationDoneSeconds":diar_time,"prefillSeconds":prefill,"seconds":start.elapsed().as_secs_f64(),"budget":budget,"planner":method,"detectedSpeakers":count,
  "uncertainWords":uncertain,"uncoveredTurns":gaps}))?)?;Ok(())
 }
