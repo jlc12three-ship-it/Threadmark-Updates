@@ -1,0 +1,35 @@
+name: Threadmark 19.2 isolated CTranslate2 runtime smoke
+on:
+  push:
+    branches: [verify/threadmark-192-ct2-smoke]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Provision synthetic spoken test and verify model
+        run: |
+          python -m pip install numpy==2.3.5 faster-whisper==1.2.1 ctranslate2==4.6.0 setuptools==80.9.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Type -AssemblyName System.Speech
+          $sp = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $format = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+          $sp.SetOutputToWaveFile((Join-Path (Get-Location) "smoke.wav"), $format)
+          $sp.Speak("The quick check verifies the local speech recognition engine. Please confirm the recording is complete.")
+          $sp.Dispose()
+          python -u engine123/ct2_smoke192.py provision distil-verified
+      - name: Diagnose existing runtime
+        run: python -u engine123/ct2_smoke192.py matrix distil-verified smoke.wav old
+      - name: Test newer pinned runtime
+        run: |
+          python -m pip install --upgrade ctranslate2==4.9.3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u engine123/ct2_smoke192.py matrix distil-verified smoke.wav new
