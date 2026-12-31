@@ -62,7 +62,11 @@ def transform(chosen,turns,p,mode):
         assert rows.shape==base.shape and np.isfinite(rows).all() and (rows>=0).all() and (rows<=1).all()
         out.append(dict(q,rows=rows.T.tolist()))
     return out
+def scalar(x):
+    if isinstance(x,np.generic):return x.item()
+    raise TypeError(type(x).__name__)
 def test():
+    assert json.loads(json.dumps({'cells':np.int64(7),'seconds':np.float32(1.5)},default=scalar))=={'cells':7,'seconds':1.5}
     p=np.zeros((24,2));p[1:3,1]=.9;p[:,0]=.8
     edges=np.array([0.,1280.,2560.,3840.]);base=integral_pool(p,edges,0,3840)
     q=dict(l=0,r=3840,labels=[0,1],rows=base.T.tolist(),cores=[(160,480,1)])
@@ -81,14 +85,14 @@ def trial(case,fmt,audio,ref,cv,scv,index):
         folder=Path(d);row=acoustic(fmt,folder,audio,'shared');select(row,cv,scv)
         primary=row['result'];raw=row['raw'];turns=raw['diarization'];views=row['views'];basecost=row['cost']
         def score(variant,out,seconds,detail):
-            print('MASK178_RESULT',json.dumps(dict(case=case,variant=variant,metrics=overlap_metrics(ref,out,turns),seconds=seconds,speed=duration/seconds,details=detail)),flush=True)
+            print('MASK178_RESULT',json.dumps(dict(case=case,variant=variant,metrics=overlap_metrics(ref,out,turns),seconds=seconds,speed=duration/seconds,details=detail),default=scalar),flush=True)
         score('shared-posterior',primary,basecost,row['detail'])
         t=time.monotonic();chosen,stats=plan_grouped(audio,turns,primary,raw,.25,False,'optimal',views);p=checked(raw,len(audio),turns);common=time.monotonic()-t
         modes=['raw','turn-blend','short-peak','centered'];modes=modes[index%4:]+modes[:index%4]
         cache={}
         for mode in modes:
             t=time.monotonic();adapted=transform(chosen,turns,p,mode)
-            changed=sum(np.count_nonzero(np.abs(np.asarray(a['rows'])-np.asarray(b['rows']))>1e-6) for a,b in zip(chosen,adapted));signature=hashlib.sha256(json.dumps(adapted,sort_keys=True,separators=(',',':')).encode()).digest();planwall=time.monotonic()-t
+            changed=int(sum(np.count_nonzero(np.abs(np.asarray(a['rows'])-np.asarray(b['rows']))>1e-6) for a,b in zip(chosen,adapted)));signature=hashlib.sha256(json.dumps(adapted,sort_keys=True,separators=(',',':')).encode()).digest();planwall=time.monotonic()-t
             reused=signature in cache
             if reused:ja,done,rt=cache[signature]
             else:ja,done,rt=read(folder,audio,adapted,turns,None);cache[signature]=(ja,done,rt)
