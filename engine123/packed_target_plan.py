@@ -74,7 +74,8 @@ def pack_rows(rows,length):
     return packs
 
 
-def plan(audio,turns,base,budget=.32):
+def plan(audio,turns,base,budget=.32,context="local"):
+    if context not in ("local","utterance"):raise ValueError("unknown context policy")
     length=len(audio);labels=sorted({q["speaker"] for q in turns})
     if len(labels)<2:return dict(turns=[],packs=[]),dict(proposals=0,packs=0,reservedSeconds=0.)
     m=raster(turns,length,labels);count=m.sum(axis=0);n=m.shape[1]
@@ -99,6 +100,13 @@ def plan(audio,turns,base,budget=.32):
                 if ov>=4 and need>=3:
                     cl=max(0,a*FRAME-int(.06*SR));cr=min(length,z*FRAME+int(.06*SR))
                     l=max(0,cl-int(.62*SR));r=min(length,cr+int(.62*SR))
+                    if context=="utterance":
+                        # Extend only through observed contiguous target activity.
+                        aa=a;bb=z;limit=int(2.2*SR/FRAME)
+                        while aa>max(0,a-limit) and m[i,aa-1]:aa-=1
+                        while bb<min(n,z+limit) and m[i,bb]:bb+=1
+                        l=max(0,min(l,aa*FRAME-int(.24*SR)))
+                        r=min(length,max(r,bb*FRAME+int(.24*SR)))
                     risk=(need+.25*int((raw&unclear[a:z]).sum())+.08*ov)*FRAME/SR
                     # Prefer genuine uncovered target activity, but ensure
                     # a brief isolated interruption is not drowned by long
@@ -172,6 +180,8 @@ def test():
     assert all(q["speaker"]==1 for q in p["packs"])
     assert s["reservedSeconds"]<=10
     assert sum(len(z["cores"]) for q in p["packs"] for z in q["pieces"])>=2
+    p2,s2=plan(x,turns,base,.5,context="utterance")
+    assert p2["packs"] and s2["reservedSeconds"]<=10
     print("PACKED_TARGET_PLAN_TESTS_PASS")
 
 
