@@ -1,0 +1,31 @@
+name: Threadmark 12.2 compact native portability diagnosis
+on:
+  push:
+    branches: [verify/threadmark-122-ort-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [1, 2]
+    env:
+      REPLICA: ${{ matrix.replica }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build isolated diagnostic
+        working-directory: engine122/ort_probe
+        run: cargo build --release
+      - name: Compare fixed acoustic inputs across optimizer settings
+        run: |
+          python -m pip install numpy==2.3.5
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | Format-List
+          python -u engine122/ort_probe.py
