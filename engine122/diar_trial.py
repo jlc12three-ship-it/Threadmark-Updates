@@ -52,6 +52,36 @@ def native(wav,model_path,temp):
     p=subprocess.run([exe,model_path,pcm,out],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=300)
     if p.returncode:raise RuntimeError("native diarizer error "+str(p.returncode)+" "+p.stderr.decode("utf8","replace")[-500:])
     result=json.loads(out.read_text());pcm.unlink();out.unlink();return result,len(audio)/16000
+
+def overlap_expand(base, candidate):
+    """Only add quiet voice evidence under another already-confirmed voice.
+    Never extend activity into silence; keep exact baseline intervals."""
+    out=list(base)
+    for a,b,s in candidate:
+        for l,r,t in base:
+            if s==t:continue
+            left=max(a,l);right=min(b,r)
+            if right>left:out.append((left,right,s))
+    # Coalesce, retaining identity and without creating any gap coverage.
+    merged=[]
+    for s in sorted({v[2] for v in out}):
+        spans=[]
+        for a,b,_ in sorted(x for x in out if x[2]==s):
+            if spans and a<=spans[-1][1]:spans[-1]=(spans[-1][0],max(spans[-1][1],b))
+            else:spans.append((a,b))
+        merged.extend((a,b,s) for a,b in spans)
+    return merged
+def adaptive(native):
+    by={v["name"]:[(x["start"],x["end"],x["speaker"]) for x in v["segments"]] for v in native}
+    base=by["default"]
+    count=len({x[2] for x in base})
+    return [
+        ("overlap-sensitive",overlap_expand(base,by["extra-sensitive"])),
+        ("overlap-pad",overlap_expand(base,by["edge-pad"])),
+        ("count-gated-edge",by["edge-pad"] if count>=3 else base),
+        ("count-gated-overlap",overlap_expand(base,by["edge-pad"]) if count>=3 else base),
+    ]
+
 if __name__=="__main__":
     family=os.environ["QA_CASE"];failed=0
     with tempfile.TemporaryDirectory() as d:
@@ -59,6 +89,7 @@ if __name__=="__main__":
         path=model(temp/"models")
         if family=="ami":
             cases=[("ES2004a",780,120),("ES2011a",730,120),("ES2009a",1130,120)]
+            if os.environ.get("EXTENDED")=="1":cases=[("ES2002a",600,120),("ES2005a",600,120),("ES2006a",600,120)]
         else:cases=maptask.DEV
         for case in cases:
             try:
@@ -77,6 +108,8 @@ if __name__=="__main__":
                     pred=[(x["start"],x["end"],x["speaker"]) for x in v["segments"]]
                     results=measure(refs,pred,duration,words)
                     variants.append(dict(config={k:val for k,val in v.items() if k!="segments"},score=results))
+                for name2,pred in adaptive(raw["variants"]):
+                    variants.append(dict(config={"name":name2},score=measure(refs,pred,duration,words)))
                 print("DIAR122",json.dumps(dict(case=name,family=family,scope=scope,audioSeconds=duration,
                    modelLoadSeconds=raw["loadSeconds"],diarizationSeconds=raw["inferenceDoneSeconds"],variants=variants)),flush=True)
             except Exception as e:

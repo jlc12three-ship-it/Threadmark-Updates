@@ -2,6 +2,10 @@
 timestamps or lexical edits. Preserve all original words and within-speaker
 order. A repeated or ambiguous lexical match is never used as a clock anchor.
 """
+from pathlib import Path
+import sys
+ROOT=Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(ROOT/"engine120"),str(ROOT/"engine121")]
 from collections import defaultdict
 from statistics import median
 from scoring import tokens

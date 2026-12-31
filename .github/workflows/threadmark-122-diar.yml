@@ -1,7 +1,7 @@
 name: Threadmark 12.2 native diarization calibration
 on:
   push:
-    branches: [verify/threadmark-122-reconcile-fix]
+    branches: [verify/threadmark-122-adaptive]
 permissions:
   contents: read
 jobs:
@@ -11,9 +11,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        family: [ami, maptask]
+        include:
+          - family: ami
+            extended: "0"
+          - family: maptask
+            extended: "0"
+          - family: ami
+            extended: "1"
     env:
       QA_CASE: ${{ matrix.family }}
+      EXTENDED: ${{ matrix.extended }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -28,5 +35,7 @@ jobs:
         run: |
           python -m pip install numpy==2.3.5 scipy==1.16.3
           python -u engine122/diar_score.py
+          python -u engine122/verify_consensus.py
+          python -u engine122/time_consensus.py
           Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors
           python -u engine122/diar_trial.py
