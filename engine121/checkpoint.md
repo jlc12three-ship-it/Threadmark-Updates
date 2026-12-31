@@ -92,3 +92,34 @@ cannot independently verify; disclose. No corpus data committed or logged.
    run paired same hardware repeats, per-clip failures, report CPU, GPU,
    WER/overlap and speaker accuracy. Only sign/publish once quality, Windows
    install/update/recovery/live launch gates pass; retain 12.0 rollback.
+
+## Further breakthrough (15:27 Brisbane)
+- Compact Ultra INT8 draft MapTask run 52907711177 job 163797430454 succeeded.
+  Recognition only, not product end-to-end: q2nc1 38.785x / 8.37% WER (full
+  120s); q3ec4 36.397x / 12.58%; q4nc4 37.106x / 19.03%. All three native
+  model loads ~0.7-0.8s. Same paired 12.0 full pipeline on this faster runner:
+  q2nc1 5.350x / 7.95%, q3ec4 5.727x / 16.56%, q4nc4 5.773x / 21.13%.
+  One lightly overlapping dev clip already passes both product target numbers,
+  but not representative or independent qualification. Draft AMI job pending.
+  Keep scope distinction. Exact aggregate rows stage2-results.json.
+- Public crate source inspected through GitHub connector at v0.6.0: Sortformer
+  .diarize(audio Vec<f32>,16000,1) gives SpeakerSegment (start/end sample,
+  anonymous speaker_id); MultitalkerTDT::transcribe_with_segments(&audio,&segments)
+  returns native words, can reuse global diarization and process only selected
+  regions. Use genuinely global speaker IDs, no fabricated speaker name.
+- New **hybrid cascade** built in engine121/hybrid/src/main.rs + fusion.py and
+  hybrid_trial.py. Plain Ultra INT8 gives fast native draft; global Sortformer
+  diarization; rank fixed 2s overlap windows, context-inclusive 15%/30% cap;
+  use speaker-conditioned Ultra only within chosen regions, preserve every
+  original draft word, add only supported independent speaker words, resolve
+  ambiguous attribution by unique model agreement, no new confident name or
+  manufactured probabilities. Pure fusion unit test passed. Model uses raw
+  native word times and actual diarizer tracks. All code experimental, no release.
+  Paired Windows research run 52908681245, SHA b47a04e32c7fba24875eaf8e3f81c987d537a522
+  jobs 163800600708 MapTask, 163800601372 AMI; inspect HYBRID121 rows.
+  Runtime scope includes draft, global diarization, bounded verifier, merge,
+  model startup and I/O; not desktop queue or long recording yet.
+- Next inspect TIMED121 / DRAFT121 / HYBRID121. If hybrid makes errors worse,
+  retain draft and confidence flags, calibrate only development cases. Test
+  direct conditioned native time config before deciding next architecture.
+  No inference on seven frozen independent holdout clips until candidate frozen.
