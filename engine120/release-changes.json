@@ -1,0 +1,151 @@
+{
+  "release.py": {
+    "before": "1ba6746abc5bd43d060b24a14abb4c9f7ea2d4e10f22981789eb536cb20f16c5",
+    "after": "aab7c2556880894d7504a00875fb4188f2d0578f36d57483a5369bb36c9d3150",
+    "edits": [
+      [
+        2,
+        3,
+        "VERSION = \"12.0\"\n"
+      ]
+    ]
+  },
+  "desktop_check.py": {
+    "before": "e15bcdec6bf18da026fc1c637bbdd84bcdf395c60831ecb193ad0f530a0c9d0c",
+    "after": "3fc8113d92cb227c89134e95ec53d9d17784ab48b5665d042f59af80cbcb048c",
+    "edits": [
+      [
+        191,
+        192,
+        "    print(\"Threadmark 12.0 · Compare installed models\")\n"
+      ],
+      [
+        215,
+        216,
+        "    print(\"Threadmark 12.0 · Local speed check\")\n"
+      ]
+    ]
+  },
+  "web/app.js": {
+    "before": "45b899b51daac7b4e1a39b4e4f192456e424174d9484066569365af1c810a67e",
+    "after": "d2d1ae61f35b33278b44ab5aabc06f677b4f0565ef81dd67ba2f4b3cde98ac2a",
+    "edits": [
+      [
+        2224,
+        2225,
+        "          \"<span>Threadmark <span id=appVersion>12.0</span> · Windows<br>Projects are saved in \" +\n"
+      ]
+    ]
+  },
+  "web/index.html": {
+    "before": "441b22cf8c96e8630cf0b6dc7e8a13eb0a39067d3f64db7b27d8bae2f261de7e",
+    "after": "9c8c0281f2ba7466bbefc0b426601f9e14ff8aef4cab3f1666f9c598469a6ac3",
+    "edits": [
+      [
+        61,
+        62,
+        "            <span data-icon=\"hard-drive\"></span>On this device <small id=\"sidebarVersion\" aria-label=\"Installed version\">12.0</small><button\n"
+      ]
+    ]
+  },
+  "engine/bounded_gap.py": {
+    "before": null,
+    "after": "3bd958942f44b2dfe18ecf95e37a6fb02b9989bf83b091e81d59ed172685eb70",
+    "edits": [
+      [
+        0,
+        0,
+        "\"\"\"Candidate: English multi-speaker Efficient gets bounded local verification.\n\nSevere gaps retain full-window recovery. Smaller unresolved gaps are still\nreported by Threadmark's existing final speech audit; no detected speech or\nprimary words are removed. Thorough uses the original independent verifier.\n\"\"\"\ndef eligible(start,stop,words,gaps):\n    if stop-start<12 or len(words)<5 or not 1<=len(gaps)<=3:return False\n    lengths=[b-a for a,b in gaps]\n    if any(not 1.9<=l<=7.5 for l in lengths) or sum(lengths)>min(11.,.33*(stop-start)):return False\n    scores=sorted(w.get(\"probability\",0) for w in words)\n    if scores[len(scores)//2]<.60:return False\n    return True\n"
+      ]
+    ]
+  },
+  "engine/local_gap.py": {
+    "before": null,
+    "after": "3fa095d6c56bb03fa006efb93766fbfde08d4c6108fd77b2b8e912772b659394",
+    "edits": [
+      [
+        0,
+        0,
+        "\"\"\"Research: timed, two-view native recovery of uncovered activity.\n\nNo word is removed or re-timed. A second distinct local crop must corroborate\neach proposed new reading; the final audit continues to expose unresolved gaps.\nThis policy is not yet qualified to replace the released full-window verifier.\n\"\"\"\nfrom difflib import SequenceMatcher\nimport math\n\ndef lexical_word(w):\n    from rapid_backend import lexical\n    tokens=lexical(w[\"text\"])\n    return tokens[0] if len(tokens)==1 else None\n\ndef midpoint(w):return (w[\"start\"]+w[\"end\"])*.5\n\ndef propose(existing, first, second, gap, activity):\n    \"\"\"Individual, monotonic matches supported by two native contexts.\"\"\"\n    a,b=gap\n    def allowed(w):\n        x,y=w[\"start\"],w[\"end\"]\n        return (lexical_word(w) and .06<=y-x<=1.6 and a-.10<=x<=y<=b+.10\n                and w.get(\"probability\",0)>=.64\n                and sum(max(0,min(y,v)-max(x,u)) for u,v in activity)>=.55*(y-x)\n                and all(min(y,t[\"end\"])-max(x,t[\"start\"])<=.03\n                        and not (lexical_word(t)==lexical_word(w) and abs(midpoint(t)-midpoint(w))<.4)\n                        for t in existing))\n    primary=[w for w in first if allowed(w)]\n    rival=[w for w in second if allowed(w)]\n    proposals=[]\n    for w in primary:\n        matched=[z for z in rival if lexical_word(w)==lexical_word(z)\n                 and abs(midpoint(w)-midpoint(z))<=.22\n                 and min(w[\"end\"],z[\"end\"])-max(w[\"start\"],z[\"start\"])>=.30*max(w[\"end\"]-w[\"start\"],z[\"end\"]-z[\"start\"])]\n        if len(matched)!=1:continue\n        if sum(lexical_word(t)==lexical_word(w) and abs(midpoint(t)-midpoint(matched[0]))<=.22 for t in primary)!=1:continue\n        if any(min(w[\"end\"],t[\"end\"])-max(w[\"start\"],t[\"start\"])>.03 for t in proposals):continue\n        proposals.append(dict(w,text=\" \"+w[\"text\"].strip(),check_text=True))\n    return proposals\n\ndef recover(model,audio,start,stop,words,live,gaps):\n    from rapid_backend import AlignmentError,RATE\n    # Retain hard limits; unresolved gaps remain in the ordinary final audit.\n    stats=model.local_stats\n    for a,b in gaps[:3]:\n        if not 1.9<=b-a<=9:continue\n        lo=max(start,a-1.2);hi=min(stop,b+1.2)\n        lo2=max(start,a-2.5);hi2=min(stop,b+2.5)\n        if (hi2-lo2)-(hi-lo)<.55 or hi2-lo2>15:continue\n        stats[\"tries\"]+=1\n        try:\n            first=model._shift(model._read(audio[round(lo*RATE):round(hi*RATE)]),round(lo*RATE)/RATE)\n            # No reason to spend the corroborating pass if the first read\n            # supplies no plausible new lexical word in the vacancy.\n            possible=[x for x in first if lexical_word(x) and a-.1<=x[\"start\"]<=x[\"end\"]<=b+.1 and x[\"probability\"]>=.64]\n            if not possible:continue\n            second=model._shift(model._read(audio[round(lo2*RATE):round(hi2*RATE)]),round(lo2*RATE)/RATE)\n        except (AlignmentError,RuntimeError,ValueError,MemoryError,OSError):continue\n        add=propose(words,first,second,(a,b),live)\n        if not add:continue\n        stats[\"accepted\"]+=len(add)\n        words=sorted(words+add,key=lambda w:(w[\"start\"],w[\"end\"]))\n    return words\n"
+      ]
+    ]
+  },
+  "engine/inference.py": {
+    "before": "60b72c9772a7d13f59dd90090dd7b70c656ebed6c1a7444c5a976ab09950ff7a",
+    "after": "3c8441cb83bae2e38a4a8559d099b7aa1c4f515a5505d0b1618086d9662d7113",
+    "edits": [
+      [
+        78,
+        79,
+        "def early_turns(audio, folder, model, backend, progress, *, locate=None, prefetch=None):\n"
+      ],
+      [
+        104,
+        105,
+        "        if prefetch is not None:\n            def work():\n                turns=detect_bounded(audio,folder/\"segmentation.onnx\",str(folder/\"embedding.onnx\"),update)\n                try:\n                    return turns,prefetch(audio,turns,folder)\n                except (OSError,MemoryError,RuntimeError,ValueError):\n                    return turns,None\n            future=pool.submit(work)\n        elif locate is not None:\n"
+      ],
+      [
+        119,
+        121,
+        "                turns=detect_bounded(audio,folder/\"segmentation.onnx\",str(folder/\"embedding.onnx\"),progress)\n                return (turns,None) if prefetch is not None else turns\n"
+      ]
+    ]
+  },
+  "engine/rapid_backend.py": {
+    "before": "642a0de9c3617388408f0078234d24a0b738a12951a98704917c3b05db8440fb",
+    "after": "104af268d6159abb71ccc95858d9160be4f5ac0eac0f8f63534d32b72c061071",
+    "edits": [
+      [
+        210,
+        210,
+        "        if getattr(self,\"bounded_local\",False):\n            from bounded_gap import eligible\n            if eligible(start,stop,words,gaps):\n                from local_gap import recover\n                self.local_stats[\"bounded\"]+=1\n                candidate=recover(self,audio,start,stop,words,live,gaps)\n                self.local_stats[\"unresolved\"]+=len(speech_gaps(candidate,live))\n                return candidate\n            self.local_stats[\"escalated\"]+=1\n"
+      ]
+    ]
+  },
+  "engine/run.py": {
+    "before": "c0d46b75feaf1dd3b3e93a350f0ca1611ac42a07b411d720a82072fadc651a81",
+    "after": "8f9a5fb3db2c3dec872644e3d5230ec87c6f2101d73df8b9e2499247f2068ab7",
+    "edits": [
+      [
+        60,
+        61,
+        "def identify(audio, models, count, profiles=None, cuts=None, words=None, activity=None, detected=None, *, hybrid=None, cached_vectors=None):\n"
+      ],
+      [
+        95,
+        96,
+        "    if cached_vectors is not None and not cuts:\n        indices,vectors=cached_vectors\n    else:\n        indices, vectors = extract_embeddings(audio, turns, voice, counter(86, 94, \"Matching voices\"))\n"
+      ],
+      [
+        347,
+        347,
+        "    use_prefetch=(args.model==\"rapid\" and args.language==\"en\" and args.speakers!=1 and hybrid is None\n                  and os.getenv(\"THREADMARK_CPU_MODE\",\"balanced\")==\"balanced\")\n    cached_vectors=None\n    if use_prefetch:\n        def fetch_vectors(track,turns,folder):\n            from recluster_speakers import extract_embeddings\n            with voice_runtime.session():\n                return extract_embeddings(track,turns,str(folder/\"embedding.onnx\"))\n        locate[\"prefetch\"]=fetch_vectors\n"
+      ],
+      [
+        351,
+        351,
+        "            if args.speakers!=1 and args.detail==\"efficient\":\n                model.bounded_local=True\n                model.local_stats=dict(tries=0,accepted=0,bounded=0,unresolved=0,escalated=0)\n"
+      ],
+      [
+        370,
+        370,
+        "            if getattr(model,\"bounded_local\",False):\n                rapid_stats.update({\"local_\"+k:v for k,v in model.local_stats.items()})\n"
+      ],
+      [
+        378,
+        379,
+        "            value=finish()\n            if use_prefetch:detected,cached_vectors=value\n            else:detected=value\n"
+      ],
+      [
+        392,
+        393,
+        "                         detected, cached_vectors=cached_vectors, **extra)\n"
+      ],
+      [
+        467,
+        468,
+        "        \"parallel\": concurrent, \"parallelCheck\": verified is not None, \"threads\": THREADS, \"reusedEncodes\": reused, \"confirmedJoins\": confirmed, **rapid_stats, **voice_reads, **({\"prefetchedVoice\":int(cached_vectors is not None)} if use_prefetch else {}),\n"
+      ]
+    ]
+  }
+}
