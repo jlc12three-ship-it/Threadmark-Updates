@@ -146,4 +146,3 @@ if __name__=='__main__':
                 trial(case,fmt,audio,ref,cv[case],scv[case],modeldir,i)
             except Exception as e:failed+=1;print('HYBRID181_FAILURE',case,type(e).__name__,str(e)[:220],flush=True);import traceback;traceback.print_exc()
     if failed:raise SystemExit(f'{failed} incomplete benchmark cases')
-
