@@ -1,7 +1,7 @@
-name: Threadmark 12.3 risk-budget native hybrid and speaker path
+name: Threadmark 12.3 independent three-view acoustic consensus
 on:
   push:
-    branches: [verify/threadmark-123-risk-hybrid]
+    branches: [verify/threadmark-123-tri]
 permissions:
   contents: read
 jobs:
@@ -39,7 +39,7 @@ jobs:
           __import__('os').remove('setup.exe')
       - name: Prepare verified isolated models
         run: |
-          python -m pip install onnx==1.20.0 onnxruntime==1.24.2 numpy==2.3.5
+          python -m pip install onnx==1.20.0 onnxruntime==1.24.2 numpy==2.3.5 scipy==1.16.3 onnx-asr==0.14.0
           python -u engine121/quantize_ultra.py baseline/App/models/ultra121
           python -u engine121/draft_assets.py baseline/App/models/ultra-draft-lab
           rustc engine122/cpucheck.rs -O -o cpucheck.exe
@@ -60,6 +60,8 @@ jobs:
           python -u engine122/lattice.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -u engine123/speaker_path.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u engine123/consensus.py
       - name: Paired native word and speaker results
         working-directory: baseline/App
-        run: runtime/python.exe -B -X utf8 -u ../../engine123/risk_trial.py
+        run: python -u ../../engine123/tri_trial.py

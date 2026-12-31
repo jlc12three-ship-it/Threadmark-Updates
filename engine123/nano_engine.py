@@ -38,16 +38,20 @@ def native_words(result,offset,length):
         raise ValueError("missing native timestamps")
     if not len(result.tokens)==len(result.timestamps)==len(result.end_timestamps):raise ValueError("timestamp cardinality")
     groups=[]
-    for token,a,b in zip(result.tokens,result.timestamps,result.end_timestamps):
+    lp=getattr(result,"logprobs",None)
+    if lp is None or len(lp)!=len(result.tokens):lp=[None]*len(result.tokens)
+    for token,a,b,p in zip(result.tokens,result.timestamps,result.end_timestamps,lp):
+        prob=float(p) if p is not None else None
+        if prob is not None and not np.isfinite(prob):prob=None
         if a is None or b is None:
             if tokens(token):raise ValueError("untimed lexical token")
             continue
         a,b=float(a),float(b)
         if not 0<=a<=b<=length+.25:raise ValueError("native word time outside audio")
         if groups and abs(groups[-1][0]-a)<.0001 and abs(groups[-1][1]-b)<.0001:
-            groups[-1][2]+=token
-        else:groups.append([a,b,token])
-    words=[dict(start=a+offset,end=b+offset,text=t.replace("▁"," ").replace("Ġ"," ").strip()) for a,b,t in groups]
+            groups[-1][2]+=token;groups[-1][3].append(prob)
+        else:groups.append([a,b,token,[prob]])
+    words=[dict(start=a+offset,end=b+offset,text=t.replace("▁"," ").replace("Ġ"," ").strip(),minLogprob=min(ps) if ps and all(p is not None for p in ps) else None) for a,b,t,ps in groups]
     if tokens(" ".join(w["text"] for w in words))!=tokens(result.text):
         raise ValueError("native token reconstruction differs from transcription")
     return words
