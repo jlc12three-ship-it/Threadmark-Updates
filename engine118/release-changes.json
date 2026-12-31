@@ -1,0 +1,109 @@
+{
+  "engine/overlap_review.py": {
+    "before": "97a0d81321c5501cd6eed3180b40abd5e8ac8c2878dd061991eca0b708bb9efd",
+    "after": "a913028846141e803bd5468188ad310db018421cf7796220eb7680655d21e0a3",
+    "edits": [
+      [
+        123,
+        124,
+        "def joint_frames(estimates, spans, within=None, *, relative=.01):\n"
+      ],
+      [
+        136,
+        137,
+        "    active = np.all(power > np.maximum(1e-9, power.mean(axis=1, keepdims=True) * relative), axis=0)\n"
+      ],
+      [
+        215,
+        215,
+        "        # A long Deep selection cannot establish two speakers from a faint\n        # residual alone. Keep the existing short-reply/Standard paths.\n        if (request.get(\"language\")==\"en\" and request.get(\"enhancement\")==\"deep-separate\"\n                and estimates.shape[1]>=6.4*RATE and (a is None or b is None)\n                and joint_frames(estimates,spans,relative=.05)<20):\n            raise ReviewError(WEAK)\n"
+      ],
+      [
+        327,
+        327,
+        "def _spectral_refine(audio, signals):\n    import numpy as np\n    from scipy.signal import stft, istft\n    x=np.asarray(audio,dtype='f4');y=np.asarray(signals,dtype='f4')\n    if y.shape!=(2,len(x)) or not np.isfinite(y).all():return y\n    def tf(a):return stft(a,fs=RATE,nperseg=512,noverlap=384,boundary='zeros',padded=True)[2]\n    M=tf(x);Y=tf(y);R=M-Y.sum(axis=0)\n    P=np.abs(Y)**2\n    share=P/np.maximum(P.sum(axis=0),1e-12)\n    # Only redistribute residual in confident time-frequency bins.\n    confidence=np.clip((share.max(axis=0)-.65)/.25,0,1)\n    bound=.35*(np.abs(M)+np.abs(Y).sum(axis=0))\n    residual=R*np.minimum(1.,bound/np.maximum(np.abs(R),1e-12))*confidence*.40\n    estimate=Y+share*residual\n    _,z=istft(estimate,fs=RATE,nperseg=512,noverlap=384,input_onesided=True,boundary=True)\n    z=z[:,:len(x)].astype('f4')\n    if z.shape!=y.shape or not np.isfinite(z).all():return y\n    error=lambda a:float(np.linalg.norm(x-a.sum(axis=0)))\n    if error(z)>error(y)+1e-6 or np.max(np.abs(z))>max(1.,1.12*np.max(np.abs(y))):return y\n    return z\n\n\ndef _guarded_refine(request,audio,raw,estimates,spans,hints):\n    \"\"\"The original two-voice gate must pass first. Independent gates again\n    on refined audio; retain every original identifying hint and playback\n    when the revised estimates cannot be independently supported.\n    \"\"\"\n    if request.get(\"language\")!=\"en\" or request.get(\"enhancement\")!=\"deep-separate\" or len(audio)<6.4*RATE:\n        return estimates,spans,hints\n    try:\n        import numpy as np\n        out=_spectral_refine(audio,raw)\n        if np.array_equal(out,raw):return estimates,spans,hints\n        alternate,activity=tracks(audio,out)\n        new_hints=voice_hints(request,alternate,activity)\n        if any(a is not None and a!=b for a,b in zip(hints,new_hints)):\n            return estimates,spans,hints\n        # No new identity claim derives from transformed audio.\n        return alternate,activity,hints\n    except (ImportError,OSError,RuntimeError,ValueError,MemoryError,ArithmeticError):\n        return estimates,spans,hints\n\n\n"
+      ],
+      [
+        335,
+        335,
+        "    estimates, spans, hints = _guarded_refine(request, audio, raw, estimates, spans, hints)\n"
+      ]
+    ]
+  },
+  "engine/inference.py": {
+    "before": "09d51dae3164a2507082b097268a8bb3acf76df6fa9cc74937014546f6c0f3a3",
+    "after": "60b72c9772a7d13f59dd90090dd7b70c656ebed6c1a7444c5a976ab09950ff7a",
+    "edits": [
+      [
+        14,
+        15,
+        "def thread_budget(model, *, single_speaker=False):\n"
+      ],
+      [
+        30,
+        30,
+        "        if single_speaker and os.getenv(\"THREADMARK_LANGUAGE\",\"en\")==\"en\":\n            # A user-confirmed monologue does not start a diarisation worker.\n            return 4\n"
+      ]
+    ]
+  },
+  "engine/run.py": {
+    "before": "5c2b08b0a926ea8992c35693f41f82be24c784c53b9b08fa652326945e0eebd0",
+    "after": "020916acb0bc9a1e46eb6d11eef8a0ab08559303ff585beb5f3786a26979d80a",
+    "edits": [
+      [
+        310,
+        310,
+        "    # Four logical lanes only for the qualified shorter English solo path.\n    # Long jobs reserve the established smaller CPU budget.\n    global THREADS\n    if args.model==\"rapid\" and args.language==\"en\" and args.speakers==1 and 30<=duration<300:\n        THREADS=thread_budget(args.model,single_speaker=True)\n        os.environ[\"OMP_NUM_THREADS\"]=str(THREADS)\n        os.environ[\"OPENBLAS_NUM_THREADS\"]=str(min(2,THREADS))\n"
+      ]
+    ]
+  },
+  "release.py": {
+    "before": "4f242def784a534fc6c034102f41256fd08ceb12449b42ae93af12d4ac28a40a",
+    "after": "7d24991245e318c32bd7c309d93cc20a4a80ca503fb6506809daa08b4efe419e",
+    "edits": [
+      [
+        2,
+        3,
+        "VERSION = \"11.8\"\n"
+      ]
+    ]
+  },
+  "desktop_check.py": {
+    "before": "06fc16a227e45b8996725d98e35bdc25cbde28d66cd84bd8c875c429a677795a",
+    "after": "042cfa2d83f73f3aeec8dfe617803987aaee30b16f4e0079471eb07d926a845b",
+    "edits": [
+      [
+        191,
+        192,
+        "    print(\"Threadmark 11.8 · Compare installed models\")\n"
+      ],
+      [
+        215,
+        216,
+        "    print(\"Threadmark 11.8 · Local speed check\")\n"
+      ]
+    ]
+  },
+  "web/index.html": {
+    "before": "2c4e23d2306db8786faef10e9dfeb61aba2c2dc9bc4bf088d5a1be94bcb2f4de",
+    "after": "a1ed3bbb5bb56db045e24b28effa690069d1714e99e8fe75f21a1c5193ad0c2d",
+    "edits": [
+      [
+        61,
+        62,
+        "            <span data-icon=\"hard-drive\"></span>On this device <small id=\"sidebarVersion\" aria-label=\"Installed version\">11.8</small><button\n"
+      ]
+    ]
+  },
+  "web/app.js": {
+    "before": "8d676f53ec50dcb9fdf54e928af457a50cf0e4a28bf406e919b72b725f3bae0a",
+    "after": "85989ed77338ee284866485eb545a2c98af172e6e0ef63ee3ec7b8fc5c616bfa",
+    "edits": [
+      [
+        2224,
+        2225,
+        "          \"<span>Threadmark <span id=appVersion>11.8</span> · Windows<br>Projects are saved in \" +\n"
+      ]
+    ]
+  }
+}
