@@ -60,9 +60,9 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
   let out=model.transcribe_samples(signal,SR as u32,1,Some(TimestampMode::Words))?;
   for w in out.tokens{
     let x=w.start as f64*SR as f64;let y=w.end as f64*SR as f64;
-    if !x.is_finite()||!y.is_finite()||x<prefix as f64||y<x||y>(prefix+r-l) as f64+SR as f64*.1{rejected+=1;continue;}
+    if !x.is_finite()||!y.is_finite()||x<prefix as f64||y<x||y>(prefix+r-l) as f64+SR as f64*0.1{rejected+=1;continue;}
     let g=x-prefix as f64+l as f64;let h=y-prefix as f64+l as f64;
-    if (g+h)/2.<cl as f64||(g+h)/2.>=cr as f64{continue;}
+    if (g+h)/2.0 < cl as f64||(g+h)/2.0 >= cr as f64{continue;}
     words.push(serde_json::json!({"text":w.text,"start":g/SR as f64,"end":h/SR as f64,"speaker":speaker}));
   }
  }
