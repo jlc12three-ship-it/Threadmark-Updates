@@ -1,6 +1,6 @@
 {
   "protocol": "Threadmark English shared-mic multi-speaker fixed qualification v1",
-  "status": "reserved before candidate scoring; not yet validated for reference availability, duration or annotation integrity",
+  "status": "MapTask four held-out clips validated; ICSI three initial clips invalid (untimed lexical annotations); AMI untouched official evaluation series reserved before any prediction; preflight pending",
   "target": {
     "minimumCorpusSpeed": 5.0,
     "maximumCorpusWERRateExclusive": 0.1,
@@ -68,8 +68,38 @@
         600,
         180
       ]
-    ]
+    ],
+    "status": "All three initial fixed windows failed strict reference preflight, no model predictions. Not qualified; retain failures."
   },
   "failurePolicy": "Log every unavailable or invalid sample. Never replace a valid underperforming sample. Preflight only checks file/reference integrity, no inference; if an invalid fixture is replaced, record reason and freeze replacement before candidate scoring.",
-  "scope": "Independent from Threadmark tuning; cross-check upstream checkpoint training overlap if known, disclose uncertainty. Neither corpus is a universal guarantee."
+  "scope": "Independent from Threadmark tuning; cross-check upstream checkpoint training overlap if known, disclose uncertainty. Neither corpus is a universal guarantee.",
+  "ami": {
+    "source": "https://groups.inf.ed.ac.uk/ami/corpus/datasets.shtml",
+    "mirrorRevision": "a249db53de253a3a0a864c93a51d613159dfec7c",
+    "signal": "original mono mixed headsets of real group dialogue",
+    "holdout": [
+      [
+        "ES2014a",
+        600,
+        180
+      ],
+      [
+        "IS1009a",
+        600,
+        180
+      ],
+      [
+        "TS3003a",
+        600,
+        180
+      ],
+      [
+        "TS3007a",
+        600,
+        180
+      ]
+    ],
+    "split": "four untouched groups from official evaluation partition; ES2004 omitted because previously used in development",
+    "status": "reserved before any candidate scoring, strict timed reference preflight pending"
+  }
 }
