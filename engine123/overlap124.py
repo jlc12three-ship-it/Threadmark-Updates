@@ -28,7 +28,13 @@ EMBED="3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
 EMBED_SHA="357a834f702b80161e5b981182c038e18553c1f2ca752ed6cec2052365d4129b"
 def embedding_model(folder):
     dest=folder/EMBED
-    fetch("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"+EMBED,dest)
+    repo="csukuangfj/speaker-embedding-models";short="8be2a75"
+    with urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}/revision/{short}?blobs=true",timeout=60) as f:metadata=json.load(f)
+    rev=metadata["sha"];assert rev.startswith(short)
+    row=next(x for x in metadata["siblings"] if x["rfilename"]==EMBED)
+    assert row["lfs"]["sha256"]==EMBED_SHA and row["size"]==29596978,"official mirror metadata mismatch"
+    fetch(f"https://huggingface.co/{repo}/resolve/{rev}/{EMBED}",dest)
+    print("OVERLAP124_EMBED_ASSET",rev,dest.stat().st_size,flush=True)
     with dest.open("rb") as f:assert hashlib.file_digest(f,"sha256").hexdigest()==EMBED_SHA,"embedding digest mismatch"
     config=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(dest),num_threads=2,debug=False,provider="cpu")
     assert config.validate()
