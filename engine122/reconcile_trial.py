@@ -11,6 +11,8 @@ from rapid_qa import ready
 from streaming_trial import score
 from fusion import doc
 from time_consensus import retime
+from verify_consensus import verify
+import zipformer
 import numpy as np,maptask
 def chronological(d):
     words=[]
@@ -42,12 +44,27 @@ def candidate(batch,joint,ref):
     revised=doc(corrected,raw["diarization"])
     elapsed=time.monotonic()-start
     before,after=score(ref,original),score(ref,revised)
+    vresult=None
+    if batch==1 and joint==4 and raw["draft"]:
+        verify_start=time.monotonic();rec=None
+        def read(a,b):
+            nonlocal rec
+            if rec is None:rec=zipformer.load(APP/"models/zipformer-lab",threads=2)
+            left=max(0,int(a*16000));right=min(len(audio),int(np.ceil(b*16000)))
+            return zipformer.readings(rec,audio[left:right],left/16000)
+        out,alternatives,detail=verify(corrected,raw["draft"],raw["diarization"],length,read,.15)
+        extra=time.monotonic()-verify_start
+        metrics=score(ref,doc(out,raw["diarization"]))
+        vresult=dict(stats=detail,alternativesRetained=len(alternatives),score=metrics,
+            wer=round(100*metrics["edits"]/metrics["reference"],2),
+            seconds=round(elapsed+extra,3),speed=round(length/(elapsed+extra),3),verificationSeconds=round(extra,3))
     assert before["cp"]["errors"]==after["cp"]["errors"],"timing repair changed speaker-stream lexical order"
     return dict(batch=batch,jointThreads=joint,seconds=round(elapsed,3),speed=round(length/elapsed,3),
         draftSeconds=raw["draftSeconds"],diarizationDoneSeconds=raw["diarizationDoneSeconds"],nativeSeconds=raw["nativeSeconds"],
         original=before,retimed=after,originalWER=round(100*before["edits"]/before["reference"],2),retimedWER=round(100*after["edits"]/after["reference"],2),
-        nativeDigest=hashlib.sha256(json.dumps(words,sort_keys=True).encode()).hexdigest()[:20],timing=stats,draftWords=len(raw["draft"]),draftFailure="empty native draft" if not raw["draft"] else None)
+        nativeDigest=hashlib.sha256(json.dumps(words,sort_keys=True).encode()).hexdigest()[:20],timing=stats,verification=vresult,draftWords=len(raw["draft"]),draftFailure="empty native draft" if not raw["draft"] else None)
 ready()
+zipformer.prepare(APP/"models")
 if os.environ["QA_CASE"]=="ami":
     cases=[("AMI-"+n,lambda n=n,s=s:prepare(n,DIR,s,120)) for n,s in (("ES2004a",780),("ES2011a",730),("ES2009a",1130))]
 else:
