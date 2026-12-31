@@ -1,0 +1,66 @@
+name: Threadmark 11.7 Windows package qualification
+on:
+  push:
+    branches: [verify/threadmark-11.7-package]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 2971b6d5cc79cee50ecec136a7392a8b54befe5b
+          path: channel
+          persist-credentials: false
+      - name: Verify and unpack Threadmark 11.6
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.6/Threadmark-11.6-Setup.exe',timeout=120) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='a0ee6e34a8951a7af25985262e35dc5986a9db59699ccd8dcf36d3acf9f63578'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Build and verify Windows installer and exact incremental delta
+        run: python -B -X utf8 -u engine117/build117.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Threadmark-11.7-tested
+          path: |
+            out/Threadmark-11.7-Setup.exe
+            out/Threadmark-11.7-Setup.exe.sha256
+            out/Threadmark-11.7-Update-from-11.6.zip
+            out/delta.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 4
+  queue:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Verify and unpack exact signed 11.6 installer
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.6/Threadmark-11.6-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='a0ee6e34a8951a7af25985262e35dc5986a9db59699ccd8dcf36d3acf9f63578'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Validate actual recording queue, model rules, JSON export and restart
+        working-directory: baseline/App
+        run: runtime/python.exe -B -X utf8 -u ../../engine117/queue_qa.py

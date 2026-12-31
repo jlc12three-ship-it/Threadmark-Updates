@@ -1,0 +1,124 @@
+{
+  "engine/speech_language.py": {
+    "before": "7ce72cbda17af7f7ad859cf9e32ffe7f44214a9eebd39928376259ab32f1977b",
+    "after": "10fe13f4fc3e60bbe9d057b26e238f14cb085281a8b996d280d56d8c3c2137cf",
+    "edits": [
+      [
+        7,
+        7,
+        "    \"ro\": \"Română\", \"sv\": \"Svenska\",\n"
+      ],
+      [
+        12,
+        12,
+        "RAPID_UNQUALIFIED = frozenset({\"ro\", \"sv\"})\n"
+      ],
+      [
+        13,
+        13,
+        "    \"ro\": \"da nu bine sigur exact mulțumesc înțeleg așteaptă ajunge ce cine când de ce cum unde niciodată mereu poate deja aha hm hmm salut\",\n    \"sv\": \"ja nej bra okej visst precis tack förstår vänta räcker vad vem när varför hur var aldrig alltid kanske redan aha hm hej\",\n"
+      ],
+      [
+        28,
+        28,
+        "    if language in RAPID_UNQUALIFIED and model not in {\"turbo\", \"turbo-int8\", \"large-v3\", \"large-v3-int8\"}:\n        raise ValueError(f\"For {LANGUAGES[language]} choose Turbo or Full (including Compact models). Rapid is not yet qualified for this language.\")\n"
+      ]
+    ]
+  },
+  "web/app.js": {
+    "before": "0ce5ae2ea4410bda6b8d3368ab7a7dec5692db6f14dd4651ef941fd7495f0038",
+    "after": "8d676f53ec50dcb9fdf54e928af457a50cf0e4a28bf406e919b72b725f3bae0a",
+    "edits": [
+      [
+        17,
+        17,
+        "  if ([\"ro\", \"sv\"].includes(language)) return [\"turbo\", \"turbo-int8\", \"large-v3\", \"large-v3-int8\"].includes(id);\n"
+      ],
+      [
+        25,
+        25,
+        "  ro: \"Romanian · Română\", sv: \"Swedish · Svenska\",\n"
+      ],
+      [
+        2222,
+        2223,
+        "          \"<span>Threadmark <span id=appVersion>11.7</span> · Windows<br>Projects are saved in \" +\n"
+      ]
+    ]
+  },
+  "engine/speaker_recheck.py": {
+    "before": "5c28fd20fafede00824ceea6f0efd82f40f609e5a9a45a066b0788f17130426b",
+    "after": "47fbc91932d8005c34e00eb1f1de43e683755bdda33b238f33b3d4a3d0b66fec",
+    "edits": [
+      [
+        7,
+        8,
+        "from collections import Counter, defaultdict, OrderedDict\nfrom contextlib import contextmanager\nfrom contextvars import ContextVar\n"
+      ],
+      [
+        81,
+        81,
+        "# Only the two consecutive final checks of one immutable recording may\n# reuse an exact acoustic observation. No labels, raw audio, similarity\n# scores, paths or cross-recording identity data are retained.\n_readings = ContextVar(\"final_voice_readings\", default=None)\n\n@contextmanager\ndef reuse_readings(audio):\n    from transcription_overlap import AudioBlocks\n    cache = OrderedDict()\n    counts = {\"voiceReads\": 0, \"voiceReused\": 0}\n    safe = isinstance(audio, AudioBlocks) or (isinstance(audio, np.ndarray) and not audio.flags.writeable)\n    token = _readings.set((audio, cache, counts) if safe else None)\n    try:\n        yield counts\n    finally:\n        _readings.reset(token)\n        cache.clear()\n\n"
+      ],
+      [
+        82,
+        82,
+        "    state = _readings.get()\n    if state is None or state[0] is not audio:\n        return _read_uncached(audio, a, b, engine)\n    _, cache, counts = state\n    # Keep the actual extractor with each entry, not merely its recyclable\n    # object id. Model switches can never hit another model's observation.\n    key = (id(engine), round(a*RATE), round(b*RATE))\n    item = cache.get(key)\n    if item is not None and item[0] is engine:\n        cache.move_to_end(key)\n        counts[\"voiceReused\"] += 1\n        return item[1].copy()\n    value = _read_uncached(audio, a, b, engine)\n    counts[\"voiceReads\"] += 1\n    if value is not None:\n        cache[key] = (engine, value.copy())\n        cache.move_to_end(key)\n        if len(cache) > 128:\n            cache.popitem(last=False)\n    return value\n\ndef _read_uncached(audio, a, b, engine):\n"
+      ]
+    ]
+  },
+  "engine/run.py": {
+    "before": "b4ce3b7d86a622fc8c666adce33a0c5ea832590f683f9fc9150549f60faafd96",
+    "after": "5c2b08b0a926ea8992c35693f41f82be24c784c53b9b08fa652326945e0eebd0",
+    "edits": [
+      [
+        420,
+        423,
+        "    if folder is None:\n        changes, speaker_pass, voice_reads = {}, None, {}\n    else:\n        from speaker_recheck import reuse_readings\n        with reuse_readings(audio) as voice_reads:\n            segments, changes = _check_handover(audio, segments, folder, overlaps, evidence_activity)\n            cross = {\"cross_cache\": args.models} if getattr(args, \"assist\", False) else {}\n            segments, speaker_pass = _final_speaker_pass(audio, segments, folder, overlaps, evidence_activity, **cross)\n"
+      ],
+      [
+        450,
+        451,
+        "        \"parallel\": concurrent, \"parallelCheck\": verified is not None, \"threads\": THREADS, \"reusedEncodes\": reused, \"confirmedJoins\": confirmed, **rapid_stats, **voice_reads,\n"
+      ]
+    ]
+  },
+  "release.py": {
+    "before": "b60314b0e6f7b1f5eadba41d3be5e5df236150c1823871993c7dac546236eb98",
+    "after": "4f242def784a534fc6c034102f41256fd08ceb12449b42ae93af12d4ac28a40a",
+    "edits": [
+      [
+        2,
+        3,
+        "VERSION = \"11.7\"\n"
+      ]
+    ]
+  },
+  "desktop_check.py": {
+    "before": "9560d80d66a8533f248beec3d8be88950596654ee02fd269332fe6c951181c68",
+    "after": "06fc16a227e45b8996725d98e35bdc25cbde28d66cd84bd8c875c429a677795a",
+    "edits": [
+      [
+        191,
+        192,
+        "    print(\"Threadmark 11.7 · Compare installed models\")\n"
+      ],
+      [
+        215,
+        216,
+        "    print(\"Threadmark 11.7 · Local speed check\")\n"
+      ]
+    ]
+  },
+  "web/index.html": {
+    "before": "fb4c25f30b7aa957b61ac127112e36ebd74e9f1fd67c7df25621bb09e7c20a41",
+    "after": "2c4e23d2306db8786faef10e9dfeb61aba2c2dc9bc4bf088d5a1be94bcb2f4de",
+    "edits": [
+      [
+        61,
+        62,
+        "            <span data-icon=\"hard-drive\"></span>On this device <small id=\"sidebarVersion\" aria-label=\"Installed version\">11.7</small><button\n"
+      ]
+    ]
+  }
+}
