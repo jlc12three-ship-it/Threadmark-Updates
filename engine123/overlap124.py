@@ -85,7 +85,7 @@ def anchors(model,x,labels,m,seed):
         if vectors:
             out[who]=unit(np.mean(vectors,axis=0))
     return out
-def plan(labels,m,length,enrolled,cap=.55,fixed=False):
+def plan(labels,m,length,enrolled,cap=.55,fixed=False,allowed_pairs=None):
     """Candidate cores contain exactly two active, enrolled diarized voices.
     Merge nearby overlap of the same pair; keep bounded overlapping context
     and charge actual input duration. The cores themselves never overlap.
@@ -94,6 +94,7 @@ def plan(labels,m,length,enrolled,cap=.55,fixed=False):
     for i in range(len(labels)):
         for j in range(i+1,len(labels)):
             pair=(labels[i],labels[j])
+            if allowed_pairs is not None and pair not in allowed_pairs:continue
             if not all(k in enrolled for k in pair):continue
             for a,b in intervals(m[i]&m[j]&(count==2)):
                 if b-a>=4:by[pair].append((a,b))
