@@ -1,0 +1,72 @@
+name: Publish tested Threadmark 11.9 files
+on:
+  push:
+    branches: [publish/threadmark-11.9]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: threadmark-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'jlc12three-ship-it/Threadmark-Updates' && github.ref == 'refs/heads/publish/threadmark-11.9'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      VERIFIED_RUN: '52892146804'
+      VERIFIED_SHA: '1c780a4dcd44406cea02a93edd324e47237ed782'
+      EXPECTED_SETUP: '823c3ee5b77fb4f9a78769a6ce812c73b769a135ba1cfb5bcbb4aff0d54f4345'
+      EXPECTED_DELTA: '4b7edeb6ef01088fd47e4573781b690a25ab9fc772617a8e99173b13dd533c3d'
+    steps:
+      - name: Verify the immutable Windows qualification run
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/$VERIFIED_RUN" > run.json
+          jq -e --arg sha "$VERIFIED_SHA" '.head_sha==$sha and .conclusion=="success" and .head_branch=="verify/threadmark-11.9-package" and .path==".github/workflows/package119.yml"' run.json
+          gh api "repos/$REPO/actions/runs/52891648143" | jq -e '.head_sha=="99f753ff5cd2fbe77820a49b1d4c8ed62ad547f0" and .conclusion=="success"'
+          gh run download "$VERIFIED_RUN" -R "$REPO" -n Threadmark-11.9-tested -D dist
+          cd dist
+          echo "$EXPECTED_SETUP  Threadmark-11.9-Setup.exe" | sha256sum --check -
+          echo "$EXPECTED_DELTA  Threadmark-11.9-Update-from-11.8.zip" | sha256sum --check -
+          unzip -tq Threadmark-11.9-Update-from-11.8.zip
+          jq -e --arg hash "$EXPECTED_DELTA" '.base=="11.8" and .version=="11.9" and .sha256==$hash' delta.json
+      - name: Stage the verified delta and retain the previous signed feed
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          name=Threadmark-11.9-Update-from-11.8.zip
+          if gh api "repos/$REPO/contents/$name" > existing.json 2>/dev/null; then
+            jq -r .content existing.json | base64 -d | sha256sum | grep -F "$EXPECTED_DELTA"
+          else
+            python3 -c "import base64,json,sys;print(json.dumps({'message':'Stage tested Threadmark 11.9 speech update','branch':'main','content':base64.b64encode(open(sys.argv[1],'rb').read()).decode()}))" "$name" | gh api --method PUT "repos/$REPO/contents/$name" --input - --jq .content.sha
+          fi
+          gh api "repos/$REPO/contents/$name" --jq .content | base64 -d | sha256sum | grep -F "$EXPECTED_DELTA"
+      - name: Publish the exact Windows installer and independently download it
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          tag=v11.9
+          if ! gh release view "$tag" -R "$REPO" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$REPO" --target "$VERIFIED_SHA" --draft --title "Threadmark 11.9 for Windows x64" --notes "English Rapid reuses existing overlapping native decoder windows to compare timed words with four matching context anchors. Strong disagreement can generate review-only alternatives; it never overwrites original words. Five paired real-audio regressions preserved primary transcription, probabilities, word timings and speaker sequence; 65 comparisons agreed without extra decoder windows. No consistent speed gain or real-world speaker reassignment is claimed. Other languages, optional models, interface and updater remain unchanged. The incremental update uses the existing signed feed and SHA-256; the installer is not Authenticode-signed." Threadmark-11.9-Setup.exe Threadmark-11.9-Setup.exe.sha256
+          fi
+          gh release download "$tag" -R "$REPO" -p 'Threadmark-11.9-Setup.exe' -D checked
+          echo "$EXPECTED_SETUP  checked/Threadmark-11.9-Setup.exe" | sha256sum --check -
+          # The unattended installer in the currently deployed Astropatch
+          # validates the exact 11.2 installer. Keep that bootstrap available.
+          test "$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')" = 'v11.2'
+          id=$(gh api "repos/$REPO/releases?per_page=100" --jq '.[] | select(.tag_name=="v11.9") | .id')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api --method PATCH "repos/$REPO/releases/$id" -F draft=false -f make_latest=false --silent
+          if [ "$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')" != 'v11.2' ]; then
+            gh release edit v11.2 -R "$REPO" --latest
+          fi
+          test "$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')" = 'v11.2'
+          gh api "repos/$REPO/releases/tags/$tag" | jq -e --arg hash "$EXPECTED_SETUP" '.draft==false and .prerelease==false and any(.assets[]; .name=="Threadmark-11.9-Setup.exe" and .digest==("sha256:"+$hash))'
+          echo "PASS Astropatch bootstrap and direct installer metadata"
+          curl -fLsS --retry 5 --retry-all-errors "https://github.com/$REPO/releases/download/$tag/Threadmark-11.9-Setup.exe" -o public.exe
+          echo "$EXPECTED_SETUP  public.exe" | sha256sum --check -
+          echo "PASS published Windows release and SHA-256 verified"
+
