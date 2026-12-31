@@ -1,0 +1,291 @@
+"""English overlap recovery experiment. Mixed audio only; no reference enters
+selection, enrollment, source identity, transcript fusion or replacement.
+Reference is scored after every hypothesis is frozen. Development-only.
+"""
+import os
+# Keep numpy/scipy and ORT from oversubscribing the CPU.
+os.environ.setdefault("OMP_NUM_THREADS","2")
+os.environ.setdefault("OPENBLAS_NUM_THREADS","2")
+from pathlib import Path
+import sys,time,math,tempfile,json,wave,hashlib,urllib.request
+from collections import defaultdict
+from itertools import permutations
+ROOT=Path(__file__).resolve().parents[1];APP=Path.cwd()
+sys.path[:0]=[str(ROOT/p) for p in ("engine123","engine122","engine121","engine120","engine119","engine118","engine114","prior/speech")]+[str(APP/"engine"),str(APP)]
+import numpy as np
+import onnxruntime as ort
+import sherpa_onnx
+from scipy.optimize import linear_sum_assignment
+from vox_trial import native_pipeline,native_read,enrollment,intervals,mask,SR,FRAME
+from separator_engine import get_model,infer
+from draft_assets import fetch
+from lattice import key,mid,width,word_support,lattice
+from speaker_path import assign
+from consensus import residual_recovery
+from fusion import doc
+from scoring import reference_rows,hypothesis_rows,overlapping,diagnose
+EMBED="3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
+EMBED_SHA="357a834f702b80161e5b981182c038e18553c1f2ca752ed6cec2052365d4129b"
+def embedding_model(folder):
+    dest=folder/EMBED
+    fetch("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"+EMBED,dest)
+    with dest.open("rb") as f:assert hashlib.file_digest(f,"sha256").hexdigest()==EMBED_SHA,"embedding digest mismatch"
+    config=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(dest),num_threads=2,debug=False,provider="cpu")
+    assert config.validate()
+    return sherpa_onnx.SpeakerEmbeddingExtractor(config)
+def unit(v):
+    v=np.asarray(v,dtype=np.float32);n=np.linalg.norm(v)
+    if not np.isfinite(n) or n<1e-6:raise ValueError("empty voice embedding")
+    return v/n
+def embed(model,x):
+    if len(x)<.55*SR or not np.all(np.isfinite(x)) or np.mean(x*x)<1e-8:return None
+    s=model.create_stream();s.accept_waveform(SR,np.asarray(x,dtype=np.float32));s.input_finished()
+    if not model.is_ready(s):return None
+    return unit(model.compute(s))
+def anchors(model,x,labels,m,seed):
+    # Enrollment is derived only from native diarization. More than one
+    # distinct clear sample reduces accidental speaker collisions.
+    out={}
+    for i,who in enumerate(labels):
+        vectors=[]
+        if who in seed:
+            p=embed(model,seed[who])
+            if p is not None:vectors.append(p)
+        spans=sorted(intervals(m[i]&(m.sum(axis=0)==1)),key=lambda q:-(q[1]-q[0]))
+        for a,b in spans:
+            a+=8;b-=8
+            if b-a<65:continue
+            q=(a+b)//2;l=max(a,q-75);r=min(b,l+150)
+            p=embed(model,x[l*FRAME:r*FRAME])
+            if p is not None:vectors.append(p)
+            if len(vectors)==4:break
+        if vectors:
+            out[who]=unit(np.mean(vectors,axis=0))
+    return out
+def plan(labels,m,length,enrolled,cap=.55):
+    """Candidate cores contain exactly two active, enrolled diarized voices.
+    Merge nearby overlap of the same pair; keep bounded overlapping context
+    and charge actual input duration. The cores themselves never overlap.
+    """
+    by=defaultdict(list);count=m.sum(axis=0)
+    for i in range(len(labels)):
+        for j in range(i+1,len(labels)):
+            pair=(labels[i],labels[j])
+            if not all(k in enrolled for k in pair):continue
+            for a,b in intervals(m[i]&m[j]&(count==2)):
+                if b-a>=4:by[pair].append((a,b))
+    proposals=[]
+    for pair,runs in by.items():
+        merged=[]
+        for a,b in runs:
+            if merged and a-merged[-1][1]<=18 and b-merged[-1][0]<=150:
+                merged[-1]=(merged[-1][0],b)
+            else:merged.append((a,b))
+        for a,b in merged:
+            while a<b:
+                r=min(a+135,b)
+                # Context makes short acknowledgments recognizable. Core
+                # only contains native overlap and at most 360ms between runs.
+                core_a=a*FRAME;core_b=min(length,r*FRAME)
+                l=max(0,core_a-int(.85*SR));h=min(length,core_b+int(.85*SR))
+                if h-l<2*SR:
+                    l=max(0,min(l,h-2*SR));h=min(length,l+2*SR)
+                ix=[labels.index(k) for k in pair]
+                local=m[:,l//FRAME:(h+FRAME-1)//FRAME]
+                other=[k for k in range(len(labels)) if k not in ix]
+                # A short third-speaker edge is tolerated, but do not force a
+                # two-source model across a genuine three-way conversation.
+                foreign=float(np.mean(np.any(local[other],axis=0))) if other else 0.
+                ov=float(np.sum(m[ix[0],a:r]&m[ix[1],a:r]&(count[a:r]==2))*FRAME/SR)
+                if foreign<=.18 and ov>=.08:
+                    proposals.append((ov/(h-l)*SR,ov,l,h,core_a,core_b,pair))
+                a=r
+    spent=0;selected=[]
+    for _,ov,l,h,a,b,pair in sorted(proposals,key=lambda q:(-q[0],-q[1],q[2])):
+        if spent+h-l>length*cap:continue
+        if any(min(b,q["coreEnd"])>max(a,q["coreStart"]) for q in selected):continue
+        selected.append(dict(start=l,end=h,coreStart=a,coreEnd=b,pair=pair,overlap=ov))
+        spent+=h-l
+    return sorted(selected,key=lambda q:q["coreStart"]),dict(proposals=len(proposals),windows=len(selected),
+      seconds=spent/SR,detectedOverlapSeconds=float(np.sum(count>=2)*FRAME/SR),
+      selectedOverlapSeconds=sum(x["overlap"] for x in selected))
+def identity(model,sources,m,labels,pair,enroll):
+    """Use local exclusive energy AND recording-level speaker embeddings.
+    No forcing a permutation if global voice evidence is insufficient.
+    """
+    co=m.sum(axis=0)
+    local=np.zeros((2,2));sim=np.full((2,2),-1.)
+    for k,who in enumerate(pair):
+        i=labels.index(who);solo=m[i]&(co==1)
+        if solo.sum()>=.12*SR:
+            e=np.mean(sources[:,solo]**2,axis=1)+1e-10
+            local[k]=np.clip(np.log(e/np.mean(e)),-2.,1.)
+        for j,src in enumerate(sources):
+            # Embedding on samples where this candidate is predicted active.
+            # The native separated waveform is not concatenated with other
+            # recording excerpts or used for enrollment.
+            active=m[i]
+            v=embed(model,src[active])
+            if v is not None:sim[k,j]=float(np.dot(v,enroll[who]))
+    if np.any(np.max(sim,axis=1)<.15):return None,sim.tolist()
+    candidates=[]
+    for p in ((0,1),(1,0)):
+        s=sum(sim[k,p[k]]+.10*local[k,p[k]] for k in (0,1))
+        candidates.append((s,p))
+    candidates.sort(reverse=True)
+    best=candidates[0][1]
+    if candidates[0][0]-candidates[1][0]<.12 or any(sim[i,best[i]]<.15 for i in (0,1)):return None,sim.tolist()
+    return best,sim.tolist()
+def sample_mask(m,l,h):
+    return m[:,np.minimum(np.arange(l,h)//FRAME,m.shape[1]-1)]
+def sources(model,session,label,raw,turns,draft,temp):
+    tick=time.monotonic()
+    labels,m,seed=enrollment(raw,turns,draft);enroll=anchors(model,raw,labels,m,seed)
+    selected,stats=plan(labels,m,len(raw),enroll)
+    results=[];accepted=[];failures=defaultdict(int)
+    for item in selected:
+        l,h=item["start"],item["end"];pair=item["pair"];x=raw[l:h]
+        try:
+            separated=infer(session,x,label)
+            if not np.all(np.isfinite(separated)) or np.max(np.abs(separated))<1e-5:raise ValueError("empty separated signal")
+            mapping,sim=identity(model,separated,sample_mask(m,l,h),labels,pair,enroll)
+            if mapping is None:failures["ambiguous identity"]+=1;continue
+            wid=len(accepted);accepted.append(dict(item,window=wid))
+            for i,who in enumerate(pair):
+                src=separated[mapping[i]].copy()
+                peak=float(np.max(np.abs(src)))
+                if peak<1e-5:raise ValueError("silent speaker")
+                # No artificial time compression or resampling. Gain only.
+                src*=min(8.,.5/peak)
+                p=temp/f"isolated-{wid}-{i}.pcm";src.astype("<f4").tofile(p)
+                results.append(dict(path=p,start=l/SR,end=h/SR,speaker=who,margin=None,window=wid))
+        except Exception as e:failures[type(e).__name__+":"+str(e)[:100]]+=1
+    return results,accepted,dict(stats,enrolled=len(enroll),assigned=len(accepted),failed=dict(failures),seconds=time.monotonic()-tick)
+def retain(words,accepted,turns):
+    out=[]
+    for w in words:
+        if not key(w) or not .025<=width(w)<=1.8:continue
+        t=mid(w);who=w["speaker"];s=word_support(w,turns)
+        if s.get(who,0.)<.55:continue
+        if not any(a["coreStart"]/SR-.08<=t<a["coreEnd"]/SR+.08 and who in a["pair"] for a in accepted):continue
+        if not any(k!=who and v>=.14 for k,v in s.items()):continue
+        if any(key(q)==key(w) and q["speaker"]==who and abs(mid(q)-t)<=.22 for q in out):continue
+        out.append(dict(w))
+    return out
+def replacement(base,recovered,windows):
+    """Experimental full local replacement, only with real two-source reads
+    agreeing with at least part of the primary lexical view. Never promote
+    without full-WER/insertions and speaker gates. Original words retained
+    in the baseline object.
+    """
+    out=list(base);n=0
+    for a in windows:
+        l=a["coreStart"]/SR;r=a["coreEnd"]/SR
+        old=[w for w in out if l<=mid(w)<r]
+        new=[w for w in recovered if l<=mid(w)<r]
+        if not old or set(w["speaker"] for w in new)!=set(a["pair"]):continue
+        if not any(key(p)==key(q) and abs(mid(p)-mid(q))<.5 for p in old for q in new):continue
+        if len(new)<len(old) or len(new)>len(old)*2+3:continue
+        out=[w for w in out if not l<=mid(w)<r]+new;n+=1
+    return sorted(out,key=lambda w:(w["start"],-1 if w["speaker"] is None else w["speaker"])),n
+def overlap_metrics(ref,words,turns):
+    # Exact same raw-WER tokenization as existing project, sorted by onset.
+    rr=sorted(reference_rows(ref),key=lambda q:(q[1],q[3]));hh=sorted(hypothesis_rows(doc(words,turns)),key=lambda q:(q[1],q[3]))
+    raw=diagnose(rr,hh);ov=overlapping(rr);categories=raw["categories"];cat=categories["overlap"]
+    # Additional order-independent but time-bounded one-to-one lexical
+    # recovery. Matching is by token and onset within 600ms, no duplicate
+    # credit or counting nearby repetitions twice.
+    rby=defaultdict(list);hby=defaultdict(list)
+    for i,x in enumerate(rr):rby[x[0]].append(i)
+    for j,x in enumerate(hh):hby[x[0]].append(j)
+    pairs=[]
+    for token,ii in rby.items():
+        jj=hby.get(token,[])
+        if not jj:continue
+        cost=np.array([[abs(rr[i][1]-hh[j][1]) if abs(rr[i][1]-hh[j][1])<=.6 else 100. for j in jj] for i in ii])
+        a,b=linear_sum_assignment(cost)
+        pairs.extend((ii[x],jj[y]) for x,y in zip(a,b) if cost[x,y]<100)
+    # Map anonymous speaker IDs using matched EXCLUSIVE words only, then
+    # assess overlap-specific attribution without using overlap labels.
+    ra=sorted({x[3] for x in rr});ha=sorted({x[3] for x in hh if x[3].startswith("Speaker ")})
+    matrix=np.zeros((len(ra),len(ha)),dtype=int)
+    for i,j in pairs:
+        if not ov[i] and hh[j][3] in ha:matrix[ra.index(rr[i][3]),ha.index(hh[j][3])]+=1
+    mapping={}
+    if matrix.size:
+        aa,bb=linear_sum_assignment(matrix,maximize=True)
+        mapping={ha[b]:ra[a] for a,b in zip(aa,bb) if matrix[a,b]>0}
+    matched=sum(ov[i] for i,j in pairs)
+    correct=sum(ov[i] and rr[i][3]==mapping.get(hh[j][3]) for i,j in pairs)
+    total=sum(ov)
+    return dict(wer=raw["wer"],edits=raw["edits"],reference=raw["reference"],categories=categories,
+      overlapReference=total,overlapChronologicalErrors=cat.get("deletions",0)+cat.get("substitutions",0),
+      overlapTimeLexicalMatched=matched,overlapTimeSpeakerCorrect=correct,
+      overlapChronologicalErrorRate=100*(cat.get("deletions",0)+cat.get("substitutions",0))/max(1,total),
+      overlapTimedLexicalMissRate=100*(total-matched)/max(1,total),
+      overlapTimedSpeakerMissRate=100*(total-correct)/max(1,total))
+def candidate(fmt,audio,ref,model,session,label):
+    length=len(audio)/SR
+    with tempfile.TemporaryDirectory() as d:
+        temp=Path(d);tick=time.monotonic()
+        raw,draft_model,base_time=native_pipeline(fmt,audio,temp,.20)
+        turns=raw["diarization"];draft=raw["draft"];cond=raw["conditioned"]
+        primary,_=assign(draft,turns,[])
+        if cond and any(key(w) for w in cond):
+            base,_,_=lattice(draft,cond,turns,False);base,_=assign(base,turns,cond)
+            base,_,_=residual_recovery(base,cond,turns);base,_=assign(base,turns,cond)
+        else:base=primary
+        baseline_time=time.monotonic()-tick
+        items,windows,stats=sources(model,session,label,audio,turns,primary,temp)
+        # Reuse one native recognizer for every isolated stream.
+        reads,read_seconds=native_read(draft_model,items,temp)
+        recovered=retain(reads,windows,turns)
+        processing=time.monotonic()-tick
+        variants=[]
+        for mode in ("additive","replace-local"):
+            start=time.monotonic()
+            if recovered:
+                if mode=="additive":
+                    out,_,_=lattice(draft,cond+recovered,turns,False);out,_=assign(out,turns,cond+recovered)
+                    out,_,_=residual_recovery(out,cond+recovered,turns);out,_=assign(out,turns,cond+recovered);replaced=0
+                else:out,replaced=replacement(base,recovered,windows)
+            else:out=base;replaced=0
+            elapsed=processing+time.monotonic()-start
+            variants.append(dict(mode=mode,seconds=elapsed,speed=length/elapsed,replaced=replaced,metrics=overlap_metrics(ref,out,turns)))
+        return dict(draft=overlap_metrics(ref,primary,turns),baseline=overlap_metrics(ref,base,turns),
+           baselineSeconds=baseline_time,baselineSpeed=length/baseline_time,plan=stats,readSeconds=read_seconds,
+           words=len(reads),retained=len(recovered),verificationFailure=bool(stats["windows"] and (not items or not recovered)),variants=variants)
+def test():
+    labels=[0,1,2];m=np.zeros((3,500),bool);m[0,:260]=1;m[1,150:350]=1;m[2,400:]=1
+    plan_rows,stats=plan(labels,m,500*FRAME,{0:None,1:None,2:None},.8)
+    assert plan_rows and all(x["pair"]==(0,1) for x in plan_rows)
+    assert stats["seconds"]<=.8*500*FRAME/SR
+    ref=[(0.,.4,"yes","a"),(.1,.5,"yes","b")]
+    w=[dict(text="yes",start=0.,end=.4,speaker=0)]
+    a=overlap_metrics(ref,w,[])
+    assert a["overlapReference"]==2 and a["overlapTimeLexicalMatched"]==1
+    assert a["overlapChronologicalErrors"]==1
+    print("OVERLAP124_TESTS_PASS",flush=True)
+if __name__=="__main__":
+    test()
+    from fixtures import DIR
+    from meeting_fixed import prepare
+    import maptask
+    family=os.environ["QA_CASE"];fmt=os.environ["TM_INT_FORMAT"];label=os.environ["QA_SEPARATOR"]
+    cases=[("AMI-"+n,lambda n=n,s=s:prepare(n,DIR,s,120)) for n,s in (("ES2004a",780),("ES2011a",730),("ES2009a",1130))] if family=="ami" else [("MapTask-"+c[0],lambda c=c:maptask.prepare(c,DIR,APP/"models"/"fixture-lab")) for c in maptask.DEV]
+    with tempfile.TemporaryDirectory() as d:
+        folder=Path(d);tick=time.monotonic();model=embedding_model(folder)
+        path=get_model(folder,label);opts=ort.SessionOptions();opts.intra_op_num_threads=2;opts.inter_op_num_threads=1
+        session=ort.InferenceSession(str(path),opts,providers=["CPUExecutionProvider"])
+        print("OVERLAP124_MODEL_LOAD",label,time.monotonic()-tick,flush=True)
+        failed=0
+        for name,prep in cases:
+            try:
+                ref=prep()
+                with wave.open(str(DIR/"meeting.wav"),"rb") as f:
+                    assert (f.getnchannels(),f.getframerate(),f.getsampwidth())==(1,SR,2)
+                    audio=np.frombuffer(f.readframes(f.getnframes()),dtype="<i2").astype(np.float32)/32768
+                r=candidate(fmt,audio,ref,model,session,label)
+                print("OVERLAP124",json.dumps(dict(case=name,separator=label,scope="actual mixed-mono development, no queue; separation and embedding model warm, decoder cold",**r)),flush=True)
+            except Exception as e:failed+=1;print("OVERLAP124_FAILURE",name,type(e).__name__,str(e)[:400],flush=True)
+        if failed:raise SystemExit(f"{failed} failed overlap research cases")
