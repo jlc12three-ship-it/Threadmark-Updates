@@ -1,0 +1,8 @@
+[package]
+name = "threadmark-streaming-lab"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+parakeet-rs = { version = "=0.6.0", features = ["sortformer", "multitalker"] }
+serde_json = "1"
