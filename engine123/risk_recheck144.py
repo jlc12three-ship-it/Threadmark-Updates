@@ -24,7 +24,7 @@ class Worker:
     def __init__(self,fmt,root,exe_name="packed_worker144"):
         self.folder=Path(root).resolve();self.index=0;self.q=queue.Queue();self.proc=None;self.err=None
         tick=time.monotonic()
-        if exe_name not in ('packed_worker144','packed_worker150','packed_worker158'):raise ValueError('unknown research worker')
+        if exe_name not in ('packed_worker144','packed_worker150','packed_worker158','packed_worker163'):raise ValueError('unknown research worker')
         exe=ROOT/'engine123/hybrid/target/release'/(exe_name+'.exe')
         model=APP/'models/ultra121'/('ultra-u8' if fmt=='unsigned' else 'ultra-int8')
         try:
