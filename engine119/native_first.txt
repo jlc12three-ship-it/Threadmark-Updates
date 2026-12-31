@@ -1,0 +1,39 @@
+    def _native_gap_first(self,audio,start,stop,words,live,gaps):
+        """Alternate native partition only; fall through if its evidence fails."""
+        if stop-start<12 or not words or len(gaps)>2:return None
+        if not all(2<=b-a<=8 for a,b in gaps):return None
+        from audit_speech import speech_gaps
+        self.native_gap_attempts=getattr(self,"native_gap_attempts",0)+1
+        try:
+            x=audio[round(start*RATE):round(stop*RATE)]
+            trial=self._shift(self._shorter(x),start)
+        except (AlignmentError,ValueError,RuntimeError,MemoryError,OSError):return None
+        old=lexical("".join(w["text"] for w in words));new=lexical("".join(w["text"] for w in trial))
+        if not old or len(new)<=len(old):return None
+        matcher=SequenceMatcher(None,old,new,autojunk=False)
+        if sum(m.size for m in matcher.get_matching_blocks())!=len(old):return None
+        # Only use a different partition if its existing words retain timing
+        # as well as order, and all additions have acoustic activity.
+        # Restrict to ordinary one-token groups so matching is unambiguous.
+        if any(len(lexical(w["text"]))!=1 for w in words+trial):return None
+        for i,j,n in matcher.get_matching_blocks():
+            for k in range(n):
+                x,y=words[i+k],trial[j+k]
+                if abs((x["start"]+x["end"]-y["start"]-y["end"])/2)>.35:return None
+        missing=[]
+        for op,i,j,k,l in matcher.get_opcodes():
+            if op=="equal":continue
+            if op!="insert":return None
+            for w in trial[k:l]:
+                if w.get("probability",0)<.72 or not any(a-.15<=w["start"]<=w["end"]<=b+.15 for a,b in gaps):return None
+                if sum(max(0.,min(y,w["end"])-max(x,w["start"])) for x,y in live)<.6*max(.05,w["end"]-w["start"]):return None
+                missing.append(w)
+        if not missing or len(missing)>12:return None
+        # Freeze the first-pass words and use the verified new words only.
+        candidate=sorted(words+[dict(w,check_text=True) for w in missing],key=lambda w:(w["start"],w["end"]))
+        if any(x["end"]>y["start"]+.04 for x,y in zip(candidate,candidate[1:])):return None
+        previous=sum(b-a for a,b in gaps)
+        remaining=sum(b-a for a,b in speech_gaps(candidate,live))
+        if remaining>=previous-.6:return None
+        self.native_gap_accepted=getattr(self,"native_gap_accepted",0)+1
+        return candidate

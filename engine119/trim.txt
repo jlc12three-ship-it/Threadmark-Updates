@@ -1,0 +1,23 @@
+        if b-a>3.5 and samples is not None and tail-a<=1.25 and 0<=tail<b<=seconds:
+            from speech_language import current
+            if current()=="en":
+                # A TDT final token may advance across a long silent pause.
+                # Cut only a measured contiguous quiet suffix ending at b;
+                # no inferred word boundary in voiced audio.
+                frame=RATE//50;lo=round(tail*RATE);hi=round(b*RATE)
+                sample=samples[lo:hi]
+                count=len(sample)//frame
+                if count>=40:
+                    blocks=np.asarray(sample[:count*frame]).reshape(count,frame)
+                    quiet=(np.max(np.abs(blocks),axis=1)<=.018)&(np.sqrt(np.mean(blocks**2,axis=1))<=.003)
+                    loud=np.flatnonzero(~quiet)
+                    last=(int(loud[-1])+1) if len(loud) else 0
+                    remainder=sample[count*frame:]
+                    if count-last>=35 and (not len(remainder) or np.max(np.abs(remainder))<=.018):
+                        end=min(b,tail+max(.06,(last+3)/50))
+                        if end-a<=3.5 and b-end>=.60:
+                            if activity is None:
+                                from audit_speech import detect_speech
+                                activity=detect_speech(samples,padding=0)
+                            if not any(u<b-.06 and v>end+.12 for u,v in activity):
+                                b=end

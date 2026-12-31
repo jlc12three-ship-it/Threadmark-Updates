@@ -1,0 +1,42 @@
+name: Threadmark 11.9 bounded native recovery experiments
+on:
+  push:
+    branches: [verify/threadmark-119-recovery]
+permissions:
+  contents: read
+jobs:
+  heldout:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {case: clean, policy: first}
+          - {case: meeting-hard, policy: first}
+          - {case: test235fresh, policy: first}
+          - {case: clean, policy: trim}
+          - {case: test180, policy: trim}
+          - {case: test235fresh, policy: trim}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Verify and unpack exact released 11.8
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.8/Threadmark-11.8-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='91f13841039359f828e14daad6b02cba09113316823ffab089705340f9cd0713'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Paired benchmark using pinned models and public speech
+        working-directory: baseline/App
+        env:
+          QA_CASE: ${{ matrix.case }}
+          QA_POLICY: ${{ matrix.policy }}
+        run: runtime/python.exe -B -X utf8 -u ../../engine119/recovery.py
