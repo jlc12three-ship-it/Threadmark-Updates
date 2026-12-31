@@ -1,0 +1,38 @@
+# Recording-local exact input memo. Never store raw PCM, persistent voice
+# vectors or speaker decisions. A changed extractor invalidates the memo.
+_memo = ContextVar("voice_memo", default=None)
+
+def enable_memo():
+    from collections import OrderedDict
+    if _current.get() is not None:
+        _memo.set({"cache":OrderedDict(),"calls":0,"hits":0})
+
+def memo_stats():
+    state=_memo.get()
+    return {"voiceMemoCalls":state["calls"],"voiceMemoHits":state["hits"]} if state is not None else {}
+
+def memo_enabled():
+    return _memo.get() is not None
+
+def memoized(extractor,samples,read):
+    import numpy as np
+    import hashlib
+    state=_memo.get()
+    pool=_current.get()
+    # Only known, current extractors from our own recording-local pool.
+    if (state is None or not pool or not any(k[0]=="embedding" and v is extractor for k,v in pool.items())
+            or not isinstance(samples,np.ndarray) or samples.ndim!=1 or samples.dtype!=np.float32
+            or not samples.flags.c_contiguous or not 0<len(samples)<=192000):
+        return read(extractor,samples)
+    key=(samples.shape,samples.dtype.str,hashlib.blake2b(memoryview(samples).cast("B"),digest_size=32).digest())
+    state["calls"]+=1
+    cache=state["cache"]
+    if key in cache:
+        state["hits"]+=1
+        cache.move_to_end(key)
+        return cache[key].copy()
+    value=read(extractor,samples)
+    if value is not None and np.isfinite(value).all():
+        cache[key]=value.copy()
+        if len(cache)>512:cache.popitem(last=False)
+    return value
