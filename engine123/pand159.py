@@ -59,7 +59,7 @@ def write_plan(path,chosen):
 def read_joint(folder,audio,chosen,turns):
     if not chosen:return [],0.
     pcm=folder/'pand.pcm';path=folder/'pand.plan';out=folder/'pand.words'
-    exe=ROOT/'engine123/pand-build/Release/pand_probe.exe';checkpoint=ROOT/'engine123/pand-model/Pandemonium-Q8_0.gguf'
+    exe=ROOT/'engine123/pand-build/bin/Release/pand_probe.exe';checkpoint=ROOT/'engine123/pand-model/Pandemonium-Q8_0.gguf'
     tick=time.monotonic();audio.astype('<f4').tofile(pcm);write_plan(path,chosen)
     # Native model output is local temporary data only; neither stdout
     # nor stderr (which can include sample text) is exported to CI logs.
