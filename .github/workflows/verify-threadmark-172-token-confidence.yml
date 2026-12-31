@@ -1,0 +1,95 @@
+name: Threadmark 17.2 native token confidence and deadline-aware overlap
+on:
+  push:
+    branches: [verify/threadmark-172-token-confidence]
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: windows-2022
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Winds-AI/transcribe.cpp
+          ref: 847fe61398877c818ab735a021609b318e76c968
+          persist-credentials: false
+          path: pand-upstream
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build pinned local joint speaker adapter
+        run: |
+          $adapter = (Join-Path $env:GITHUB_WORKSPACE 'engine123/pandemonium/adapter.cmake').Replace('\','/')
+          Add-Content -Path pand-upstream/CMakeLists.txt -Value ('include("' + $adapter + '")')
+          cmake -S pand-upstream -B engine123/pand-build -G "Visual Studio 17 2022" -A x64 -DTRANSCRIBE_BUILD_TESTS=OFF -DTRANSCRIBE_BUILD_EXAMPLES=OFF -DTRANSCRIBE_BUILD_TOOLS=OFF -DTRANSCRIBE_BUILD_SHARED=OFF -DTRANSCRIBE_INSTALL=OFF -DTRANSCRIBE_METAL=OFF -DTRANSCRIBE_VULKAN=OFF -DTRANSCRIBE_CUDA=OFF
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build engine123/pand-build --config Release --target pand_probe --parallel 4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path 'engine123/pand-build/bin/Release/pand_probe.exe')) { throw 'Native adapter not built' }
+      - name: Build isolated batch research executable
+        working-directory: engine123/hybrid
+        run: |
+          cargo fetch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u ../patch_shared166.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --bin packed_worker158 --bin shared_native166
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --release --bin threadmark-hybrid-risk-lab --bin packed_worker158 --bin shared_native166
+      - name: Download and verify released 12.0
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v12.0/Threadmark-12.0-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='9f692aa87bf923419f155828c2adc5d75d2c3eab4c793dba6abd1ae26f02afb6'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+          __import__('os').remove('setup.exe')
+      - name: Verify publicly licensed model in isolated runner
+        shell: python
+        run: |
+          import hashlib,pathlib,urllib.request
+          folder=pathlib.Path('engine123/pand-model');folder.mkdir(exist_ok=True)
+          dest=folder/'Pandemonium-Q8_0.gguf'
+          h=hashlib.sha256();size=0
+          with urllib.request.urlopen('https://huggingface.co/winds-ai/Pandemonium-gguf/resolve/main/Pandemonium-Q8_0.gguf',timeout=180) as r,dest.open('wb') as f:
+              while chunk:=r.read(1024*1024):
+                  size+=len(chunk)
+                  if size>750181408:raise ValueError('unexpected checkpoint size')
+                  h.update(chunk);f.write(chunk)
+          assert size==750181408 and h.hexdigest()=='740c18be99f60950ee88c09eaa18c1262cf0cd4768e94ee89e4a4146fd361f2f'
+          print('PAND159_MODEL_VERIFIED',size)
+      - name: Prepare verified isolated models
+        run: |
+          python -m pip install onnx==1.20.0 onnxruntime==1.24.2 numpy==2.3.5 scipy==1.16.3 sherpa-onnx==2.0.4
+          python -u engine121/quantize_ultra.py baseline/App/models/ultra121
+          python -u engine121/draft_assets.py baseline/App/models/ultra-draft-lab
+          rustc engine122/cpucheck.rs -O -o cpucheck.exe
+          $vnni = & .\cpucheck.exe
+          if ($vnni -eq "true") {
+            Add-Content $env:GITHUB_ENV "TM_INT_FORMAT=signed"
+          } else {
+            python -u engine122/prepare_unsigned.py baseline/App
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Add-Content $env:GITHUB_ENV "TM_INT_FORMAT=unsigned"
+          }
+          Remove-Item -Recurse -Force baseline/App/models/ultra121/multitalker-parakeet-ultra
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors
+      - name: Test lexical conservation
+        run: |
+          python -u engine122/time_consensus.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u engine122/lattice.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u engine123/speaker_path.py
+      - name: Paired open native-token confidence and anchored recovery
+        working-directory: baseline/App
+        run: python -u ../../engine123/token_trial172.py
