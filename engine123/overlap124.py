@@ -62,7 +62,7 @@ def anchors(model,x,labels,m,seed):
         if vectors:
             out[who]=unit(np.mean(vectors,axis=0))
     return out
-def plan(labels,m,length,enrolled,cap=.55):
+def plan(labels,m,length,enrolled,cap=.55,fixed=False):
     """Candidate cores contain exactly two active, enrolled diarized voices.
     Merge nearby overlap of the same pair; keep bounded overlapping context
     and charge actual input duration. The cores themselves never overlap.
@@ -83,7 +83,7 @@ def plan(labels,m,length,enrolled,cap=.55):
             else:merged.append((a,b))
         for a,b in merged:
             while a<b:
-                r=min(a+135,b)
+                r=min(a+(100 if fixed else 135),b)
                 # Context makes short acknowledgments recognizable. Core
                 # only contains native overlap and at most 360ms between runs.
                 core_a=a*FRAME;core_b=min(length,r*FRAME)
@@ -102,10 +102,11 @@ def plan(labels,m,length,enrolled,cap=.55):
                 a=r
     spent=0;selected=[]
     for _,ov,l,h,a,b,pair in sorted(proposals,key=lambda q:(-q[0],-q[1],q[2])):
-        if spent+h-l>length*cap:continue
+        cost=4*SR if fixed else h-l
+        if spent+cost>length*cap:continue
         if any(min(b,q["coreEnd"])>max(a,q["coreStart"]) for q in selected):continue
         selected.append(dict(start=l,end=h,coreStart=a,coreEnd=b,pair=pair,overlap=ov))
-        spent+=h-l
+        spent+=cost
     return sorted(selected,key=lambda q:q["coreStart"]),dict(proposals=len(proposals),windows=len(selected),
       seconds=spent/SR,detectedOverlapSeconds=float(np.sum(count>=2)*FRAME/SR),
       selectedOverlapSeconds=sum(x["overlap"] for x in selected))
@@ -141,12 +142,19 @@ def sample_mask(m,l,h):
 def sources(model,session,label,raw,turns,draft,temp):
     tick=time.monotonic()
     labels,m,seed=enrollment(raw,turns,draft);enroll=anchors(model,raw,labels,m,seed)
-    selected,stats=plan(labels,m,len(raw),enroll)
+    selected,stats=plan(labels,m,len(raw),enroll,fixed=(label=="mossformer"))
     results=[];accepted=[];failures=defaultdict(int)
     for item in selected:
         l,h=item["start"],item["end"];pair=item["pair"];x=raw[l:h]
         try:
-            separated=infer(session,x,label)
+            if label=="mossformer":
+                # Export has an exact static 4s input. Symmetric zero context
+                # outside the actual window; crop at original sample clock.
+                pad=4*SR-len(x)
+                if pad<0:raise ValueError("fixed separator window exceeds four seconds")
+                q=pad//2;xx=np.pad(x,(q,pad-q))
+                separated=infer(session,xx,label)[:,q:q+len(x)]
+            else:separated=infer(session,x,label)
             if not np.all(np.isfinite(separated)) or np.max(np.abs(separated))<1e-5:raise ValueError("empty separated signal")
             mapping,sim=identity(model,separated,sample_mask(m,l,h),labels,pair,enroll)
             if mapping is None:failures["ambiguous identity"]+=1;continue
@@ -286,6 +294,6 @@ if __name__=="__main__":
                     assert (f.getnchannels(),f.getframerate(),f.getsampwidth())==(1,SR,2)
                     audio=np.frombuffer(f.readframes(f.getnframes()),dtype="<i2").astype(np.float32)/32768
                 r=candidate(fmt,audio,ref,model,session,label)
-                print("OVERLAP124",json.dumps(dict(case=name,separator=label,scope="actual mixed-mono development, no queue; separation and embedding model warm, decoder cold",**r)),flush=True)
+                print("OVERLAP124",json.dumps(dict(case=name,separator=label,scope="actual mixed-mono development, no queue; fixed 4s separator input correctly padded and charged; warm separator/embedding models, decoder cold",**r)),flush=True)
             except Exception as e:failed+=1;print("OVERLAP124_FAILURE",name,type(e).__name__,str(e)[:400],flush=True)
         if failed:raise SystemExit(f"{failed} failed overlap research cases")
