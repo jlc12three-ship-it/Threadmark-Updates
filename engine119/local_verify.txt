@@ -1,0 +1,49 @@
+    def _local_gap(self,audio,start,stop,words,live,gaps,hotwords):
+        """One bounded independent crop; add only an anchored missing phrase.
+
+        Never remove or retime a recognized word. Speech detection alone is
+        not evidence of a word. A failed crop falls through to the released
+        full-window verifier, rather than suppressing its recovery opportunity.
+        """
+        from audit_speech import speech_gaps
+        if len(gaps)!=1 or len(words)<4 or stop-start<12:return None
+        a,b=gaps[0]
+        if not 2<=b-a<=5.0:return None
+        before=[w for w in words if w["end"]<=a+.12]
+        after=[w for w in words if w["start"]>=b-.12]
+        if len(before)<2 or len(after)<2:return None
+        left,right=before[-2:],after[:2]
+        k=len(before)
+        if words[k:k+2]!=right:return None
+        if any(w.get("check_text") or w.get("alternative") or w.get("probability",0)<.60 or len(lexical(w["text"]))!=1 for w in left+right):return None
+        lo=max(start,left[0]["start"]-.28);hi=min(stop,right[-1]["end"]+.28)
+        if hi-lo>min(9.,.65*(stop-start)):return None
+        # A local independent alternate uses only an already available
+        # decoder. Do not introduce a heavyweight model or a download.
+        if self._whisper() is None:return None
+        self.local_gap_attempts=getattr(self,"local_gap_attempts",0)+1
+        self.local_gap_audio_ms=getattr(self,"local_gap_audio_ms",0)+round((hi-lo)*1000)
+        try:
+            rows=self._shift(self.alternate(audio[round(lo*RATE):round(hi*RATE)],"en",allow_native=False,hotwords=hotwords or None),lo)
+        except (AlignmentError,RuntimeError,MemoryError,ValueError,OSError):return None
+        if not rows or any(not math.isfinite(w["start"]) or not math.isfinite(w["end"]) or not lo-.08<=w["start"]<=w["end"]<=hi+.08 for w in rows):return None
+        def match(x,y):
+            return lexical(x["text"])==lexical(y["text"]) and abs((x["start"]+x["end"]-y["start"]-y["end"])/2)<=.40
+        pairs=[]
+        for i in range(len(rows)-3):
+            if not all(match(x,y) for x,y in zip(rows[i:i+2],left)):continue
+            for j in range(i+3,min(len(rows)-1,i+17)):
+                if all(match(x,y) for x,y in zip(rows[j:j+2],right)):
+                    pairs.append((i+2,j))
+        if len(pairs)!=1:return None
+        i,j=pairs[0];insert=[dict(w) for w in rows[i:j]]
+        if not insert or not 1<=len(insert)<=12:return None
+        if any(not lexical(w["text"]) or w.get("probability",0)<.65 or not max(left[-1]["end"],a-.15)<=w["start"]<=w["end"]<=min(right[0]["start"],b+.15) or w["end"]-w["start"]>1.6 for w in insert):return None
+        if any(x["end"]>y["start"]+.02 for x,y in zip(insert,insert[1:])):return None
+        # Require actual activity within each proposed word, not just a
+        # language-model extrapolation into a pause.
+        if any(sum(max(0.,min(w["end"],y)-max(w["start"],x)) for x,y in live)<.55*max(.05,w["end"]-w["start"]) for w in insert):return None
+        candidate=words[:k]+[dict(w,text=" "+w["text"].strip(),check_text=True) for w in insert]+words[k:]
+        if sum(y-x for x,y in speech_gaps(candidate,live))>=sum(y-x for x,y in gaps)-.6:return None
+        self.local_gap_accepted=getattr(self,"local_gap_accepted",0)+1
+        return candidate

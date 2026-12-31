@@ -1,0 +1,37 @@
+def _english_clock_plan(audio,start,end,speech,activity):
+    """Experimental clock-preserving schedule; falls back for sparse pauses."""
+    if not activity or not isinstance(audio,(np.ndarray,AudioBlocks)):
+        return None
+    gaps=[]
+    for (_,b),(c,_) in zip(activity,activity[1:]):
+        if c-b<.70:continue
+        mid=round((b+c)/2,3)
+        if not start+.4<mid<end-.4:continue
+        clip=audio[round((mid-.25)*SAMPLE_RATE):round((mid+.25)*SAMPLE_RATE)]
+        # A true silent seam should contain neither a brief low-energy
+        # reply nor a transient; retain context if either is present.
+        if len(clip) and np.max(np.abs(clip))<=.016 and np.sqrt(np.mean(clip**2))<=.0025:
+            gaps.append(mid)
+    if len(gaps)<3:return None
+    rows=[];quiet=0
+    while start<end:
+        stop=min(start+30,end);safe=False
+        if stop<end:
+            nearby=gaps[bisect_left(gaps,start+20.):bisect_right(gaps,start+28.)]
+            if nearby:
+                stop=min(nearby,key=lambda x:abs(x-start-25.));safe=True
+        inside=None
+        if speech is not None:
+            first=bisect_right(speech,start,key=lambda pair:pair[1])
+            last=bisect_left(speech,stop,lo=first,key=lambda pair:pair[0])
+            inside=speech[first:last]
+        rows.append((start,stop,inside))
+        if stop>=end:break
+        if safe:quiet+=1
+        start=stop if safe else start+25.
+        if end-start<7.5:
+            # Avoid a tiny tail, without treating an earlier cut as safe.
+            start=end-17.
+    if len(rows)<3 or quiet<2 or quiet<.5*(len(rows)-1):
+        return None
+    return rows
