@@ -1,0 +1,93 @@
+{
+  "engine/transcription_overlap.py": {
+    "before": "f86806f2f409a3bf41bca1d7bd56593ac4cb950fc2ff92c45a4728a848a98420",
+    "after": "dca5e5f62053e50f620d83dcc2792a79992136057fe687a31e6289425cb0dcd0",
+    "edits": [
+      [
+        197,
+        198,
+        "def join_windows(previous, current, left, right, activity=None, *, audit=None):\n"
+      ],
+      [
+        237,
+        237,
+        "    if audit is not None:\n        # Both readings already exist; no additional model call. A strong\n        # lexical disagreement with four agreeing timed anchors is a review\n        # suggestion, never authority to overwrite the chosen word.\n        retained={id(w) for w in before+after}\n        first_blocks=list(blocks(previous));second_blocks=list(blocks(current))\n        for one,two in ((first_blocks,second_blocks),(second_blocks,first_blocks)):\n            index={}\n            for key,c in two:index.setdefault(key,[]).append(c)\n            for key,b in one:\n                w=b[2];identity=id(w)\n                if identity not in retained or identity in changes:continue\n                if w.get(\"probability\",0)<.60:continue\n                matches=[c for c in index.get(key,()) if all(abs(midpoint(x)-midpoint(y))<=.18 for x,y in zip(b,c))]\n                if len(matches)!=1:continue\n                t=matches[0][2]\n                if t.get(\"probability\",0)<.60 or min(t[\"end\"],w[\"end\"])-max(t[\"start\"],w[\"start\"])<.50*max(t[\"end\"]-t[\"start\"],w[\"end\"]-w[\"start\"]):continue\n                audit[\"comparisons\"]=audit.get(\"comparisons\",0)+1\n                if normalized(w)==normalized(t):\n                    audit[\"agreements\"]=audit.get(\"agreements\",0)+1\n                elif min(w[\"probability\"],t[\"probability\"])>=.70:\n                    if w.get(\"alternative\") or w.get(\"check_text\"):continue\n                    changes[identity]=dict(w,check_text=True,alternative=t[\"text\"].strip())\n                    audit[\"conflicts\"]=audit.get(\"conflicts\",0)+1\n"
+      ],
+      [
+        844,
+        844,
+        "    from speech_language import current as selected_language\n    current_language_is_english=selected_language()==\"en\"\n"
+      ],
+      [
+        878,
+        879,
+        "                join_windows(pending, words, start, previous_end, activity,\n                             audit=getattr(model,\"seam_audit\",None) if native and current_language_is_english else None)\n"
+      ]
+    ]
+  },
+  "engine/run.py": {
+    "before": "020916acb0bc9a1e46eb6d11eef8a0ab08559303ff585beb5f3786a26979d80a",
+    "after": "c0d46b75feaf1dd3b3e93a350f0ca1611ac42a07b411d720a82072fadc651a81",
+    "edits": [
+      [
+        349,
+        349,
+        "        if native and args.language==\"en\":\n            model.seam_audit=dict(comparisons=0,agreements=0,conflicts=0)\n"
+      ],
+      [
+        366,
+        366,
+        "        if native and args.language==\"en\":\n            audit=model.seam_audit\n            rapid_stats.update(seam_comparisons=audit[\"comparisons\"],seam_agreements=audit[\"agreements\"],seam_conflicts=audit[\"conflicts\"])\n"
+      ]
+    ]
+  },
+  "release.py": {
+    "before": "7d24991245e318c32bd7c309d93cc20a4a80ca503fb6506809daa08b4efe419e",
+    "after": "1ba6746abc5bd43d060b24a14abb4c9f7ea2d4e10f22981789eb536cb20f16c5",
+    "edits": [
+      [
+        2,
+        3,
+        "VERSION = \"11.9\"\n"
+      ]
+    ]
+  },
+  "desktop_check.py": {
+    "before": "042cfa2d83f73f3aeec8dfe617803987aaee30b16f4e0079471eb07d926a845b",
+    "after": "e15bcdec6bf18da026fc1c637bbdd84bcdf395c60831ecb193ad0f530a0c9d0c",
+    "edits": [
+      [
+        191,
+        192,
+        "    print(\"Threadmark 11.9 · Compare installed models\")\n"
+      ],
+      [
+        215,
+        216,
+        "    print(\"Threadmark 11.9 · Local speed check\")\n"
+      ]
+    ]
+  },
+  "web/index.html": {
+    "before": "a1ed3bbb5bb56db045e24b28effa690069d1714e99e8fe75f21a1c5193ad0c2d",
+    "after": "441b22cf8c96e8630cf0b6dc7e8a13eb0a39067d3f64db7b27d8bae2f261de7e",
+    "edits": [
+      [
+        61,
+        62,
+        "            <span data-icon=\"hard-drive\"></span>On this device <small id=\"sidebarVersion\" aria-label=\"Installed version\">11.9</small><button\n"
+      ]
+    ]
+  },
+  "web/app.js": {
+    "before": "85989ed77338ee284866485eb545a2c98af172e6e0ef63ee3ec7b8fc5c616bfa",
+    "after": "45b899b51daac7b4e1a39b4e4f192456e424174d9484066569365af1c810a67e",
+    "edits": [
+      [
+        2224,
+        2225,
+        "          \"<span>Threadmark <span id=appVersion>11.9</span> · Windows<br>Projects are saved in \" +\n"
+      ]
+    ]
+  }
+}
