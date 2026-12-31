@@ -1,7 +1,7 @@
 name: Threadmark independent fallback thread allocation
 on:
   push:
-    branches: [verify/threadmark-117-fallback-lanes]
+    branches: [verify/threadmark-117-fallback-lanes-retry]
 permissions:
   contents: read
 jobs:
