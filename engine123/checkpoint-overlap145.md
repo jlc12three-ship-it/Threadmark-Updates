@@ -8,7 +8,7 @@ All natural mixed-mono recordings, three fixed AMI and three fixed MapTask 120-s
 
 | Run / route | Raw WER | Overlap D+S | Timed overlap speaker miss | Speed | Exclusive correct |
 |---|---:|---:|---:|---:|---:|
-| 13.6 baseline (52940047374) |18.45|41.47|50.08|8.94x|1613|
+| 13.6 baseline (52940047374) |18.45|41.47|50.08|8.94x|1617|
 | 13.6 0.80 target time dilation |18.21|39.44|45.07|7.02x|1619|
 | 14.3 baseline (52941759551) |18.33|40.38|49.77|5.69x|1613|
 | 14.3 same-run dilation |18.29|39.44|45.07|4.59x|1615|
