@@ -21,7 +21,7 @@ def chronological(d):
             words.append(dict(start=w["start"],end=w["end"],text=w["text"],speaker=s["speaker"],words=[w]))
     words.sort(key=lambda w:(w["start"],w["speaker"]))
     return dict(segments=words,evidence=d.get("evidence",{}))
-def candidate(batch,joint,ref):
+def candidate(batch,joint,mode,ref):
     folder=APP/"models/ultra121";draft=APP/"models/ultra-draft-lab"
     exe=ROOT/"engine122/reconcile/target/release/threadmark-reconcile-lab.exe"
     start=time.monotonic()
@@ -31,7 +31,7 @@ def candidate(batch,joint,ref):
     length=len(audio)/16000
     with tempfile.TemporaryDirectory() as d:
         pcm=Path(d)/"pcm";out=Path(d)/"out.json";pcm.write_bytes(audio.tobytes())
-        p=subprocess.run([exe,draft,folder/"ultra-int8",folder/"nemotron-3-diarization/nemotron3_diar_v3.onnx",pcm,out,str(batch),str(joint)],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=900)
+        p=subprocess.run([exe,draft,folder/"ultra-int8",folder/"nemotron-3-diarization/nemotron3_diar_v3.onnx",pcm,out,str(batch),str(joint),mode],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=900)
         if p.returncode:raise RuntimeError("native runtime failure "+str(p.returncode)+" "+p.stderr.decode("utf8","replace")[-500:])
         raw=json.loads(out.read_text())
     assert tokens(" ".join(w["text"] for w in raw["draft"]))==tokens(raw["draftText"])
@@ -45,7 +45,7 @@ def candidate(batch,joint,ref):
     elapsed=time.monotonic()-start
     before,after=score(ref,original),score(ref,revised)
     vresult=None
-    if batch==1 and joint==4 and raw["draft"]:
+    if mode=="adaptive" and raw["draft"]:
         verify_start=time.monotonic();rec=None
         def read(a,b):
             nonlocal rec
@@ -59,7 +59,7 @@ def candidate(batch,joint,ref):
             wer=round(100*metrics["edits"]/metrics["reference"],2),
             seconds=round(elapsed+extra,3),speed=round(length/(elapsed+extra),3),verificationSeconds=round(extra,3))
     assert before["cp"]["errors"]==after["cp"]["errors"],"timing repair changed speaker-stream lexical order"
-    return dict(batch=batch,jointThreads=joint,seconds=round(elapsed,3),speed=round(length/elapsed,3),
+    return dict(batch=batch,jointThreads=joint,mode=mode,prefillsDoneSeconds=raw["prefillsDoneSeconds"],detectedSpeakers=raw["detectedSpeakers"],adaptiveApplied=raw["adaptiveApplied"],seconds=round(elapsed,3),speed=round(length/elapsed,3),
         draftSeconds=raw["draftSeconds"],diarizationDoneSeconds=raw["diarizationDoneSeconds"],nativeSeconds=raw["nativeSeconds"],
         original=before,retimed=after,originalWER=round(100*before["edits"]/before["reference"],2),retimedWER=round(100*after["edits"]/after["reference"],2),
         nativeDigest=hashlib.sha256(json.dumps(words,sort_keys=True).encode()).hexdigest()[:20],timing=stats,verification=vresult,draftWords=len(raw["draft"]),draftFailure="empty native draft" if not raw["draft"] else None)
@@ -72,9 +72,9 @@ else:
 for i,(name,prep) in enumerate(cases):
     ref=prep();baseline,base=run("12.0",loc="meeting",lang="en",n=0,model="rapid",flags=("--detail","efficient"))
     trials=[]
-    order=((1,4),(2,1),(4,1)) if i%2==0 else ((4,1),(2,1),(1,4))
-    for batch,joint in order:
-        try:trials.append(candidate(batch,joint,ref))
-        except Exception as e:trials.append(dict(batch=batch,jointThreads=joint,error=str(e)[:500]))
-    print("RECON122",json.dumps(dict(case=name,baseline=base,baselineScore=score(ref,chronological(baseline)),trials=trials,
+    order=("serial","parallel","adaptive") if i%2==0 else ("adaptive","parallel","serial")
+    for mode in order:
+        try:trials.append(candidate(1,1,mode,ref))
+        except Exception as e:trials.append(dict(mode=mode,error=str(e)[:500]))
+    print("LANE122",json.dumps(dict(case=name,baseline=base,baselineScore=score(ref,chronological(baseline)),trials=trials,
        scope="cold native draft+diarization+full conditioned+time consensus, no desktop queue")),flush=True)

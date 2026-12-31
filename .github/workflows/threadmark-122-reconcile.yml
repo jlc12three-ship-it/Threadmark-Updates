@@ -1,7 +1,7 @@
-name: Threadmark 12.2 native batch and independent timing reconciliation
+name: Threadmark 12.2 parallel native prefills and count-gated speaker recovery
 on:
   push:
-    branches: [verify/threadmark-122-reconcile-v3]
+    branches: [verify/threadmark-122-parallel]
 permissions:
   contents: read
 jobs:
