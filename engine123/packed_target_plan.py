@@ -74,8 +74,8 @@ def pack_rows(rows,length):
     return packs
 
 
-def plan(audio,turns,base,budget=.32,context="local",uncertainty=None):
-    if context not in ("local","utterance","compact-risk"):raise ValueError("unknown context policy")
+def plan(audio,turns,base,budget=.32,context="local",uncertainty=None,posterior=None):
+    if context not in ("local","utterance","compact-risk","posterior-risk"):raise ValueError("unknown context policy")
     length=len(audio);labels=sorted({q["speaker"] for q in turns})
     if len(labels)<2:return dict(turns=[],packs=[]),dict(proposals=0,packs=0,reservedSeconds=0.)
     m=raster(turns,length,labels);count=m.sum(axis=0);n=m.shape[1]
@@ -92,6 +92,22 @@ def plan(audio,turns,base,budget=.32,context="local",uncertainty=None):
         if s in labels:
             a=max(0,int(w['start']*SR/FRAME));b=min(n,int(np.ceil(w['end']*SR/FRAME)))
             uncertain_target[labels.index(s),a:b]=True
+    # 10ms posteriors are area-averaged onto planner's 20ms bins.
+    # Never change known speaker IDs or extend the source clock.
+    prior=None;rates={}
+    if context=='posterior-risk':
+        p=np.asarray(posterior,dtype=np.float64)
+        assert p.ndim==2 and p.shape[1]>max(labels) and np.isfinite(p).all()
+        assert abs(len(p)*160-length)<=.5*SR and (p>=0).all() and (p<=1).all()
+        p=np.pad(p,((0,max(0,2*n-len(p))),(0,0)))[:2*n]
+        prior=p.reshape(n,2,p.shape[1]).mean(axis=1)
+        for i,who in enumerate(labels):
+            # Actual lexical anchors in exclusive turns estimate speaking
+            # rate using only this recording, not reference transcripts.
+            exclusive=m[i]&(count==1)
+            words=sum(len(key(w)) for w in base if w.get('speaker')==who and exclusive[min(n-1,max(0,int(mid(w)*SR/FRAME)))])
+            secs=exclusive.sum()*FRAME/SR
+            rates[who]=float(np.clip(words/max(secs,1.),1.,4.8)) if secs>=2 else 2.4
     proposals=[]
     for i,who in enumerate(labels):
         active=m[i]&(count>=2)
@@ -103,7 +119,13 @@ def plan(audio,turns,base,budget=.32,context="local",uncertainty=None):
                 z=min(b,a+105)
                 raw=active[a:z];gap=missing[a:z]
                 need=int(gap.sum());ov=int(raw.sum());unc=int((raw&uncertain_target[i,a:z]).sum())
-                if ov>=4 and (need>=3 or unc>=4):
+                deficit=0.
+                if prior is not None:
+                    pt=prior[a:z,who];competitor=np.max(np.delete(prior[a:z],who,axis=1),axis=1)
+                    expected=float(np.sum(raw*pt))*FRAME/SR*rates[who]
+                    got=sum(len(key(w)) for w in base if w.get('speaker')==who and a*FRAME/SR<=mid(w)<z*FRAME/SR)
+                    deficit=max(0.,expected-got)/rates[who]
+                if ov>=4 and (need>=3 or unc>=4 or deficit>=.14):
                     cl=max(0,a*FRAME-int(.06*SR));cr=min(length,z*FRAME+int(.06*SR))
                     margin=.62
                     if context=='compact-risk':
@@ -121,6 +143,10 @@ def plan(audio,turns,base,budget=.32,context="local",uncertainty=None):
                     # Prefer genuine uncovered target activity, but ensure
                     # a brief isolated interruption is not drowned by long
                     # dominant turns in the priority order.
+                    if prior is not None:
+                        pt=prior[a:z,who];competitor=np.max(np.delete(prior[a:z],who,axis=1),axis=1)
+                        weight=.50+pt*(.50+.50*competitor)
+                        risk=(float(np.sum(gap*weight))+.25*int((raw&unclear[a:z]).sum())+.08*ov)*FRAME/SR+.60*deficit
                     if ov<=16 and need/ov>=.65:risk+=.10
                     proposals.append((risk,dict(speaker=int(who),window=[int(l),int(r)],core=[int(cl),int(cr)])))
                 a=z
