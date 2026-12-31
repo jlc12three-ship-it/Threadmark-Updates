@@ -26,6 +26,25 @@ def provision(folder):
     assert n==size and h.hexdigest()==DIGEST
     print('NEURAL219_WEIGHTS_VERIFIED',n,flush=True)
     return p
+def checked_model_args(model_args):
+    # This exact published Libri3Mix 16k checkpoint was produced when
+    # Astro­id's constructor defaulted sample_rate to 8k. Its author
+    # documents 16k training and the 32/16 sample encoder geometry;
+    # preserve strict weight loading and reject every other geometry.
+    args=dict(model_args)
+    meta={k:args.get(k) for k in ('n_src','sample_rate','kernel_size','stride','n_filters','fb_name')}
+    print('NEURAL2192_MODEL_METADATA',meta,flush=True)
+    if args.get('n_src')!=3 or args.get('kernel_size')!=32 or args.get('stride')!=16 or args.get('n_filters')!=512:
+        raise ValueError('unexpected checkpoint source count or filterbank geometry')
+    if str(args.get('fb_name','free')).lower() not in ('free','freefb'):
+        raise ValueError('unexpected checkpoint filterbank')
+    rate=args.get('sample_rate',8000)
+    if rate not in (8000,SR):raise ValueError('unexpected checkpoint sample-rate metadata')
+    # Learned free-waveform filters are loaded unchanged from the
+    # SHA256-pinned checkpoint; no resampling or tensor modification.
+    args['sample_rate']=SR
+    print('NEURAL2192_TRAINING_RATE',SR,'serialized_rate',rate,flush=True)
+    return args
 def load(path):
     import torch
     from asteroid.models import ConvTasNet
@@ -35,7 +54,7 @@ def load(path):
     # Explicit restricted tensor deserialization, no remote code.
     conf=torch.load(path,map_location='cpu',weights_only=True)
     assert isinstance(conf,dict) and conf['model_name']=='ConvTasNet'
-    args=dict(conf['model_args']);args.setdefault('sample_rate',SR);assert args['n_src']==3 and args['sample_rate']==SR
+    args=checked_model_args(conf['model_args'])
     net=ConvTasNet(**args)
     net.load_state_dict(conf['state_dict'],strict=True)
     return net.eval()
@@ -102,6 +121,13 @@ def assign(model,z,local,labels,ids,profiles):
     verified={i:method for i,method in verified.items() if i in eligible}
     return z,verified,'neuralAccepted' if verified else 'neuralRejected'
 def test():
+    args=dict(n_src=3,sample_rate=8000,kernel_size=32,stride=16,n_filters=512,fb_name='free')
+    assert checked_model_args(args)['sample_rate']==SR and args['sample_rate']==8000
+    assert checked_model_args(dict(args,sample_rate=16000))['sample_rate']==SR
+    for bad in (dict(args,n_src=2),dict(args,kernel_size=16),dict(args,sample_rate=44100),dict(args,fb_name='sinc')):
+        try:checked_model_args(bad)
+        except ValueError:pass
+        else:raise AssertionError('unexpected geometry accepted')
     t=np.arange(SR)/SR;a=np.stack([.1*np.sin(2*np.pi*f*t) for f in (190,271,393)])
     x=a.sum(axis=0);y=gain(x,a[[2,0,1]]*np.array([2.,-.5,1.4])[:,None])
     assert y is not None and np.max(np.abs(y.sum(axis=0)-x))<1e-3
