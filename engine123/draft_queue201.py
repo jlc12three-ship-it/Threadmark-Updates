@@ -15,6 +15,7 @@ from local_overlap_fusion import local_merge
 from overlap_metrics124 import overlap_metrics
 from shared166 import acoustic,select,equal,test as shared_test
 SR=packing.SR
+def worker_path():return ROOT/'engine123/hybrid/target/release/warm_native201.exe'
 class Queue:
     def __init__(self,fmt,folder,retain_draft):
         from risk_recheck144 import Worker
@@ -23,7 +24,8 @@ class Queue:
         self.read=Worker.read.__get__(self,Queue);self._close=Worker.close.__get__(self,Queue)
         tick=time.monotonic()
         assets=APP/'models/ultra121';draft=APP/'models'/('ultra-draft-u8' if fmt=='unsigned' else 'ultra-draft-lab');model=assets/('ultra-u8' if fmt=='unsigned' else 'ultra-int8')
-        exe=ROOT/'engine123/hybrid/target/release/warm_native191.exe'
+        exe=worker_path()
+        if not exe.is_file():raise FileNotFoundError('dual native worker was not built: '+exe.name)
         try:
             self.err=(self.folder/'queue-error.log').open('wb')
             self.proc=subprocess.Popen([str(x) for x in (exe,draft,model,assets/'nemotron-3-diarization/nemotron3_diar_v3.onnx','--queue',self.folder)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=self.err,text=True,encoding='utf8',bufsize=1,env=dict(os.environ,TM_RAW_ACTIVITY='1',TM_RETAIN_DRAFT='1' if retain_draft else '0'),creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -88,11 +90,13 @@ def memory(pid):
 
 def test():
     shared_test()
+    assert worker_path().name=='warm_native201.exe'
     print('DRAFT201_TESTS_PASS',flush=True)
 
 def main():
     test()
     if '--test' in sys.argv:return
+    assert worker_path().is_file(),'dual native worker executable missing before fixture loading'
     from fixtures import DIR
     from meeting_fixed import prepare as fixture
     import maptask
