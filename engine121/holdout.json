@@ -1,6 +1,6 @@
 {
   "protocol": "Threadmark English shared-mic multi-speaker fixed qualification v1",
-  "status": "MapTask four held-out clips validated; ICSI three initial clips invalid (untimed lexical annotations); AMI untouched official evaluation series reserved before any prediction; preflight pending",
+  "status": "Seven fixed clips passed reference-only preflight, 1020 seconds; no recognizer predictions on them. ICSI initial clips and TS3003a invalid, recorded below. Candidate must be frozen before scoring.",
   "target": {
     "minimumCorpusSpeed": 5.0,
     "maximumCorpusWERRateExclusive": 0.1,
@@ -40,7 +40,15 @@
         90,
         120
       ]
-    ]
+    ],
+    "status": "All four fixed heldout clips passed in run 52907027424",
+    "archiveSHA256": "d6126b417d111233806c6319b0c3fbddf58fa0ccb9c80405ba87f760b9504416",
+    "audioSHA256": {
+      "q5ec2": "4ec35d3c8502bceaca4ec408ca1446b06903e4de91bdd3c9686215503eb5b0e2",
+      "q6nc3": "4eade204ee08fee784f2d22ffb110fedc98ed66272e5318a99abbfa86555a4a7",
+      "q7ec4": "a4d22117753fd711d89603226d47d142e4da17b5eaa5000b9b33b3075b7aa0dc",
+      "q8nc5": "d3da89dc1ef1c376ffbd3685404cf74f18cc7d611fc4865b7cdd1df003fb9597"
+    }
   },
   "icsi": {
     "source": "https://groups.inf.ed.ac.uk/ami/icsi/download/",
@@ -100,6 +108,42 @@
       ]
     ],
     "split": "four untouched groups from official evaluation partition; ES2004 omitted because previously used in development",
-    "status": "reserved before any candidate scoring, strict timed reference preflight pending"
+    "status": "Three passed run 52907502994; TS3003a invalid prior to any prediction, insufficient reference speech",
+    "validatedHoldout": [
+      [
+        "ES2014a",
+        600,
+        180
+      ],
+      [
+        "IS1009a",
+        600,
+        180
+      ],
+      [
+        "TS3007a",
+        600,
+        180
+      ]
+    ],
+    "invalidHoldout": [
+      [
+        "TS3003a",
+        600,
+        180,
+        "insufficient speech"
+      ]
+    ],
+    "audioSHA256": {
+      "ES2014a": "2f748105c8107905599e7477fb80526260cb907847c70226cd9af4254cacd5ef",
+      "IS1009a": "f16a03fd503794f5371fcde31ba7b251559fed8c3aa296dcab2588e02963f9a5",
+      "TS3007a": "6b1ce5b8866deb7642c4bb95966cb0bee559e3dd6b2b8bd642018c038cf66c1b"
+    }
+  },
+  "qualificationCorpus": {
+    "durationSeconds": 1020,
+    "referenceTokens": 2630,
+    "overlapTokens": 358,
+    "note": "These are reference-only counts, no model predictions. Preserve invalid-reference failures in report."
   }
 }
