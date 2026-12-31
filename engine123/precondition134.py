@@ -81,7 +81,7 @@ def enhance(audio,turns,base,model,plan):
                     # Only replace the selected core and crossfade border.
                     aa=max(aa,ca-int(.035*SR));bb=min(bb,cb+int(.035*SR))
                     chunk[aa-l:bb-l]=mixed[aa-left:bb-left]
-                    changed=True;stats['enhancedCores']+=1;stats['enhancedSamples']+=cb-ca
+                    changed=True;stats['enhancedCores']+=1;stats['enhancedSamples']+=int(cb-ca)
             if changed:
                 piece['enhancedOffset']=offset;chunks.append(chunk);offset+=len(chunk);stats['enhancedPieces']+=1
     out=np.concatenate(chunks).astype('<f4') if chunks else np.zeros(0,dtype='<f4')
@@ -102,10 +102,14 @@ def decode(fmt,audio,plan,temp,enhanced=None):
     assert result['decodedSeconds']<=sum(v['reservedSamples'] for v in plan['packs'])/SR+.001
     return result
 
-def trial(name,fmt,audio,ref,model):
+def trial(name,fmt,audio,ref,model,prepared=None):
     with tempfile.TemporaryDirectory() as d:
-        temp=Path(d);t=time.monotonic();raw,_,_=native_pipeline(fmt,audio,temp,.20)
-        turns=raw['diarization'];base=fused(raw['draft'],raw['conditioned'],turns);base_t=time.monotonic()-t
+        temp=Path(d)
+        if prepared is None:
+            t=time.monotonic();raw,_,_=native_pipeline(fmt,audio,temp,.20)
+            turns=raw['diarization'];base=fused(raw['draft'],raw['conditioned'],turns);base_t=time.monotonic()-t
+        else:
+            raw,base,base_t=prepared;turns=raw['diarization']
         t=time.monotonic();plan,ps=packing.plan(audio,turns,base,.40);plan_t=time.monotonic()-t
         cores=[(a/SR,b/SR) for p in plan['packs'] for piece in p['pieces'] for a,b in piece['cores']]
         baseline=decode(fmt,audio,plan,temp);native_extra=plan_t+baseline['seconds']
