@@ -29,7 +29,7 @@ def recover(row,fmt,audio,cv,scv,modeldir,folder,extra=0.):
     detail=dict(initialHeadroom=headroom,primarySeconds=basecost,jointWindows=0,jointCandidateWords=0)
     if headroom<1.5 or cap==0.:
         detail['skippedNoHeadroom']=1
-        return primary,basecost+time.monotonic()-start,detail
+        return primary,basecost+(time.monotonic()-start),detail
     chosen,stats=plan_grouped(audio,turns,primary,raw,cap,False,'optimal',views,selected_only=True)
     chosen.sort(key=lambda q:q['priority']);remain=deadline-time.monotonic()
     out=primary;detail['plan']=stats
@@ -58,7 +58,7 @@ def recover(row,fmt,audio,cv,scv,modeldir,folder,extra=0.):
                 detail.update(residual=si,isolatedFusion=correction)
         detail['residualSeconds']=time.monotonic()-now
     detail['headroomOverrun']=max(0.,time.monotonic()-deadline)
-    return out,basecost+time.monotonic()-start,detail
+    return out,basecost+(time.monotonic()-start),detail
 
 def test():
     hybrid_test()
@@ -69,6 +69,12 @@ def test():
     row['cost']=21.
     out,seconds,detail=recover(row,'unsigned',np.zeros(120*SR,dtype=np.float32),None,None,None,None,.8)
     assert out is primary and seconds>=21.8 and detail['skippedNoHeadroom']==1
+    # Large process uptime with a zero measured tick previously caused
+    # subtractive cancellation on Windows; elapsed is formed first.
+    from unittest.mock import patch
+    with patch('time.monotonic',return_value=1.e9):
+        out,seconds,detail=recover(row,'unsigned',np.zeros(120*SR,dtype=np.float32),None,None,None,None,.8)
+        assert out is primary and seconds==row['cost']+.8 and detail['skippedNoHeadroom']==1
     print('WARM198_TESTS_PASS',flush=True)
 
 def main():
