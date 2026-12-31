@@ -1,0 +1,28 @@
+{
+  "engine/transcription_overlap.py": {
+    "before": "f86806f2f409a3bf41bca1d7bd56593ac4cb950fc2ff92c45a4728a848a98420",
+    "after": "0b710613e3be157b1b68a61a563468c961d4b7d5850992eaf031d4374a35a16a",
+    "edits": [
+      [
+        779,
+        780,
+        "    if language not in (\"en\",\"pt\",\"sk\",\"sv\") or (language==\"en\" and end-start<300):\n"
+      ],
+      [
+        782,
+        783,
+        "    width,overlap,adaptive={\"en\":(20.,3.,False),\"pt\":(24.,3.,True),\"sk\":(18.,3.,True),\"sv\":(18.,3.,True)}[language]\n"
+      ],
+      [
+        802,
+        803,
+        "    if language not in (\"en\",\"sk\",\"sv\") or (language==\"en\" and end-start<300) or not activity or not isinstance(audio,(np.ndarray,AudioBlocks)):\n"
+      ],
+      [
+        804,
+        805,
+        "    width,target={\"en\":(20.,13.),\"sk\":(18.,10.),\"sv\":(18.,10.)}[language]\n"
+      ]
+    ]
+  }
+}

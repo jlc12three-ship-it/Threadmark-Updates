@@ -1,0 +1,35 @@
+name: Threadmark 11.7 Swedish language qualification
+on:
+  push:
+    branches: [verify/threadmark-117-swedish]
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [initial, fresh, holdout]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Verify and unpack exact signed 11.6 installer
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.6/Threadmark-11.6-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='a0ee6e34a8951a7af25985262e35dc5986a9db59699ccd8dcf36d3acf9f63578'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Compare Swedish Turbo, Rapid and tuned Rapid
+        working-directory: baseline/App
+        env:
+          QA_CASE: ${{ matrix.case }}
+        run: runtime/python.exe -B -X utf8 -u ../../engine117/swedish_qa.py

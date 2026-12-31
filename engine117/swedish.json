@@ -1,0 +1,29 @@
+{
+  "engine/speech_language.py": {
+    "before": "7ce72cbda17af7f7ad859cf9e32ffe7f44214a9eebd39928376259ab32f1977b",
+    "after": "f1ba67042c4f037d1b610b5f9f6d24f8daa0a29c1272aa1f399ba83adea3469a",
+    "edits": [
+      [
+        7,
+        7,
+        "    \"sv\": \"Svenska\",\n"
+      ],
+      [
+        13,
+        13,
+        "    \"sv\": \"ja nej bra okej visst precis tack förstår vänta räcker vad vem när varför hur var aldrig alltid kanske redan aha hm hej\",\n"
+      ]
+    ]
+  },
+  "web/app.js": {
+    "before": "0ce5ae2ea4410bda6b8d3368ab7a7dec5692db6f14dd4651ef941fd7495f0038",
+    "after": "86e8bb40bd3c68f87c44cb21c25f24148b514d62944290c08dc7cb6007d9bd5d",
+    "edits": [
+      [
+        25,
+        25,
+        "  sv: \"Swedish · Svenska\",\n"
+      ]
+    ]
+  }
+}
