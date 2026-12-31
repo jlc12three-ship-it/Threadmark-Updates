@@ -118,7 +118,7 @@ fn permitted(root:&Path,value:&Value)->Result<PathBuf,Box<dyn std::error::Error>
  let p=fs::canonicalize(value.as_str().ok_or("path must be a string")?)?;
  if !p.starts_with(root)||!p.is_file(){return Err("request outside local scratch directory".into());}Ok(p)
 }
-fn reply(v:Value)->Result<(),Box<dyn std::error::Error>>{
+pub(crate) fn reply(v:Value)->Result<(),Box<dyn std::error::Error>>{
  let mut out=io::stdout().lock();writeln!(out,"TMWORKER {}",serde_json::to_string(&v)?)?;out.flush()?;Ok(())
 }
 fn main()->Result<(),Box<dyn std::error::Error>>{
@@ -127,6 +127,9 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  let root=fs::canonicalize(&a[3])?;if !root.is_dir(){return Err("scratch must be a directory".into());}
  let tick=Instant::now();let mut model=load(&a[1])?;
  reply(json!({"ready":true,"loadSeconds":tick.elapsed().as_secs_f64()}))?;
+ serve(&mut model,&root)
+}
+pub(crate) fn serve(model:&mut ParakeetTDT,root:&Path)->Result<(),Box<dyn std::error::Error>>{
  let stdin=io::stdin();let mut last=0_u64;
  for line in stdin.lock().lines(){
   let line=line?;if line.len()>16_384{reply(json!({"ok":false,"error":"request too large"}))?;break;}
@@ -139,7 +142,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
    let side=plan.with_extension("f32");
    if side.exists()&&!fs::canonicalize(&side)?.starts_with(&root){return Err("sidecar outside scratch".into());}
    let mode=req["mode"].as_str().ok_or("mode missing")?;
-   run(&mut model,&pcm,&plan,mode)
+   run(model,&pcm,&plan,mode)
   })();
   match result{
    Ok(v)=>reply(json!({"id":id,"ok":true,"result":v}))?,
