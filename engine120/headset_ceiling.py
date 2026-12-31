@@ -25,7 +25,7 @@ _,base=run("11.9 shared mic",loc="meeting",lang="en",n=0,model="rapid",flags=("-
 raw=[]
 with tempfile.TemporaryDirectory() as t:
     for i in range(4):
-        url=URL+"amicorpus/"+name+"/audio/"+name+f".Headset-{i}.wav"
+        url="https://groups.inf.ed.ac.uk/ami/AMICorpusMirror/amicorpus/"+name+"/audio/"+name+f".Headset-{i}.wav"
         try:
             offset,size=header(grab(url,0,65535));assert 32000*(start+length)<=size
             data=grab(url,offset+32000*start,offset+32000*(start+length)-1)
