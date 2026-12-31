@@ -1,0 +1,79 @@
+"""Calibration on development conversations only; no ASR or holdout inference."""
+from pathlib import Path
+import sys,os,wave,json,tempfile,subprocess,urllib.request,hashlib
+from xml.etree import ElementTree as ET
+ROOT=Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(ROOT/p) for p in ("engine122","engine121","engine120","engine118")]
+import numpy as np
+from meeting_fixed import prepare as ami_prepare
+from meeting_fast import ROOT as AMI,fetch
+import maptask
+from diar_score import measure
+from draft_assets import fetch as download
+REPO="altunenes/parakeet-rs";REV="c0b45070b59cbd8f7a17ed623c6c51486a899d1c"
+NAME="nemotron-3-diarization/nemotron3_diar_v3.onnx"
+def model(folder):
+    folder.mkdir(parents=True,exist_ok=True)
+    with urllib.request.urlopen(f"https://huggingface.co/api/models/{REPO}/revision/{REV}?blobs=true",timeout=60) as r:meta=json.load(r)
+    assert meta["sha"]==REV
+    item=next(x for x in meta["siblings"] if x["rfilename"]==NAME)
+    dest=folder/"diarizer.onnx";expected=item["lfs"]["sha256"];size=item["size"]
+    def good(path):
+        if not path.exists() or path.stat().st_size!=size:return False
+        with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()==expected
+    if not good(dest):
+        tmp=dest.with_suffix(".partial");download(f"https://huggingface.co/{REPO}/resolve/{REV}/{NAME}",tmp)
+        assert good(tmp);tmp.replace(dest)
+    print("DIAR122_MODEL",REV,expected,size,flush=True);return dest
+def ami_activity(meeting,start,length,temp):
+    rows=[];hashes={}
+    for ch in "ABCD":
+        p=temp/(ch+".segments.xml");fetch(AMI+"ami_public_manual_1.6.2/segments/"+meeting+"."+ch+".segments.xml",p)
+        raw=p.read_bytes();hashes[ch]=hashlib.sha256(raw).hexdigest()
+        for n in ET.fromstring(raw).iter():
+            if n.tag.rsplit("}",1)[-1]!="segment":continue
+            a=float(n.get("starttime"));b=float(n.get("endtime"))
+            if b>a and b>start and a<start+length:
+                rows.append((max(0.,a-start),min(length,b-start),ch))
+    if len({x[2] for x in rows})<2:raise ValueError("AMI speaker segments lack multiple voices")
+    print("DIAR122_REFERENCE_ACTIVITY",meeting,hashes,len(rows),flush=True)
+    return rows
+def native(wav,model_path,temp):
+    with wave.open(str(wav),"rb") as f:
+        assert (f.getnchannels(),f.getframerate(),f.getsampwidth())==(1,16000,2)
+        audio=np.frombuffer(f.readframes(f.getnframes()),dtype="<i2").astype("<f4")/32768
+    pcm=temp/"pcm";out=temp/"predictions.json";pcm.write_bytes(audio.tobytes())
+    exe=ROOT/"engine122/diar/target/release/threadmark-diar-calibration-lab.exe"
+    p=subprocess.run([exe,model_path,pcm,out],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=300)
+    if p.returncode:raise RuntimeError("native diarizer error "+str(p.returncode)+" "+p.stderr.decode("utf8","replace")[-500:])
+    result=json.loads(out.read_text());pcm.unlink();out.unlink();return result,len(audio)/16000
+if __name__=="__main__":
+    family=os.environ["QA_CASE"];failed=0
+    with tempfile.TemporaryDirectory() as d:
+        temp=Path(d);dest=temp/"fixtures";cache=temp/"cache"
+        path=model(temp/"models")
+        if family=="ami":
+            cases=[("ES2004a",780,120),("ES2011a",730,120),("ES2009a",1130,120)]
+        else:cases=maptask.DEV
+        for case in cases:
+            try:
+                name,start,length=case
+                if family=="ami":
+                    words=ami_prepare(name,dest,start,length)
+                    refs=ami_activity(name,start,length,temp)
+                    scope="human AMI timed speaker segments; no forgiveness collar, includes overlap"
+                else:
+                    words=maptask.prepare(case,dest,cache)
+                    refs=[(a,b,s) for a,b,_,s in words]
+                    scope="MapTask timed-unit activity proxy; not standard DER"
+                raw,duration=native(dest/"meeting.wav",path,temp)
+                variants=[]
+                for v in raw["variants"]:
+                    pred=[(x["start"],x["end"],x["speaker"]) for x in v["segments"]]
+                    results=measure(refs,pred,duration,words)
+                    variants.append(dict(config={k:val for k,val in v.items() if k!="segments"},score=results))
+                print("DIAR122",json.dumps(dict(case=name,family=family,scope=scope,audioSeconds=duration,
+                   modelLoadSeconds=raw["loadSeconds"],diarizationSeconds=raw["inferenceDoneSeconds"],variants=variants)),flush=True)
+            except Exception as e:
+                failed+=1;print("DIAR122_FAILURE",case,type(e).__name__,str(e)[:400],flush=True)
+    if failed:raise SystemExit(f"{failed} samples failed")
