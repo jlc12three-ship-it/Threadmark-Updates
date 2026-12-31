@@ -192,9 +192,10 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
   let count=segments.iter().map(|s|s.speaker_id).collect::<BTreeSet<_>>().len();
   let default_rows=serde_json::Value::Array(segments.iter().map(|s|serde_json::json!([s.start,s.end,s.speaker_id])).collect());
   if count>=3{let config=DiarizationConfig{onset:0.45,offset:0.40,pad_onset:0.08,pad_offset:0.08,min_duration_on:0.,min_duration_off:0.,..Default::default()};segments=Sortformer::post_process(&config,&raw,n);}
-  Ok::<_,String>((model,segments,start.elapsed().as_secs_f64(),count,default_rows))
+  let probabilities=if std::env::var("TM_RAW_ACTIVITY").ok().as_deref()==Some("1"){Some(raw.outer_iter().map(|r|r.to_vec()).collect::<Vec<_>>())}else{None};
+  Ok::<_,String>((model,segments,start.elapsed().as_secs_f64(),count,default_rows,probabilities))
  };
- let ((doc,draft_time),(diar,mut segments,diar_time,count,default_rows))=std::thread::scope(|scope|{
+ let ((doc,draft_time),(diar,mut segments,diar_time,count,default_rows,probabilities))=std::thread::scope(|scope|{
   let handle=scope.spawn(draft_lane);let di=diar_lane();let dr=handle.join().map_err(|_|"draft worker panic".to_string())?;
   Ok::<_,String>((dr?,di?))
  })?;
@@ -229,5 +230,5 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  fs::write(&a[5],serde_json::to_vec(&serde_json::json!({"draftText":doc.text,"draft":draft_words,"conditioned":selected,"diarization":turns,
  "core":ranges(&cores),"decode":ranges(&decode),"decodeSeconds":total(&decode)as f64/RATE as f64,"draftSeconds":draft_time,
  "diarizationDoneSeconds":diar_time,"prefillSeconds":prefill,"seconds":start.elapsed().as_secs_f64(),"budget":budget,"planner":method,"repairApplied":repair_applied,"repairSeconds":repair_seconds,"detectedSpeakers":count,
- "uncertainWords":uncertain,"uncoveredTurns":gaps}))?)?;Ok(())
+ "uncertainWords":uncertain,"uncoveredTurns":gaps,"rawActivity10ms":probabilities}))?)?;Ok(())
 }

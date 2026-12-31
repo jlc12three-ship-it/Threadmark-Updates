@@ -14,7 +14,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  let array=|key:&str|plan[key].as_array().ok_or("missing plan array");
  let mut turns=Vec::new();for t in array("turns")?{
   let l=t[0].as_u64().ok_or("turn start")?;let r=t[1].as_u64().ok_or("turn end")?;let who=t[2].as_u64().ok_or("turn voice")?;
-  if r<=l||r>x.len()as u64||who>=4{return Err("invalid diarization span".into());}
+  if r<=l||r>x.len()as u64||who>=8{return Err("invalid diarization span".into());}
   turns.push(SpeakerSegment{start:l,end:r,speaker_id:who as _});
  }
  let ranges=|key:&str|->Result<Vec<(usize,usize)>,Box<dyn std::error::Error>>{
@@ -27,7 +27,8 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  if !cores.iter().all(|p|windows.iter().any(|q|q.0<=p.0&&q.1>=p.1)){return Err("core lacks decoding context".into());}
  let env=parakeet_rs::ort::init().build()?;let cfg=ExecutionConfig::new().with_environment(env);
  let diar=Sortformer::with_config(&a[2],Some(cfg.clone().with_intra_threads(2)),DiarizationConfig::default())?;
- let cond=ParakeetTDT::from_pretrained_with_joint_config(&a[1],Some(cfg.clone().with_intra_threads(4)),Some(cfg.with_intra_threads(1)))?;
+ let batch=std::env::var("TM_COND_BATCH").ok().and_then(|x|x.parse::<usize>().ok()).unwrap_or(1).clamp(1,4);
+ let cond=ParakeetTDT::from_pretrained_with_joint_config(&a[1],Some(cfg.clone().with_intra_threads(4).with_max_batch_size(batch)),Some(cfg.with_intra_threads(1).with_max_batch_size(batch)))?;
  let mut model=MultitalkerTDT::new(cond,diar).with_config(MultitalkerTDTConfig{chunk_seconds:12.,min_speech_seconds:0.08,..Default::default()});
  let loaded=start.elapsed().as_secs_f64();let mut selected=Vec::new();
  for (l,r) in windows{
