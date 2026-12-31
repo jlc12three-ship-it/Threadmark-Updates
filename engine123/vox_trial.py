@@ -144,7 +144,7 @@ def native_read(model,items,temp):
     exe=ROOT/"engine123/hybrid/target/release/voice_reads.exe"
     p=subprocess.run([exe,model,output,*[x["path"] for x in items]],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=600)
     if p.returncode:raise RuntimeError(p.stderr.decode("utf8","replace")[-400:])
-    rows=json.loads(output.read_text())["results"]
+    rows=json.loads(output.read_text(encoding="utf-8"))["results"]
     assert len(rows)==len(items)
     out=[]
     for x,r in zip(items,rows):
@@ -173,7 +173,7 @@ def native_pipeline(fmt,audio,temp,budget):
     p=subprocess.run([exe,draft,cond,folder/"nemotron-3-diarization/nemotron3_diar_v3.onnx",pcm,out,str(budget),"coverage"],
         stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=600)
     if p.returncode:raise RuntimeError(p.stderr.decode("utf8","replace")[-350:])
-    raw=json.loads(out.read_text())
+    raw=json.loads(out.read_text(encoding="utf-8"))
     if not key(dict(text=raw["draftText"])):raise ValueError("empty draft")
     assert sum(len(key(w)) for w in raw["draft"])==len(key(dict(text=raw["draftText"])))
     assert raw["decodeSeconds"]<=len(audio)/SR*budget+.001
