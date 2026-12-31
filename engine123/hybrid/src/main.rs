@@ -173,7 +173,7 @@ fn refine_segments(pcm:&str,out:&str,python:&str,script:&str,local_model:&str,de
 fn main()->Result<(),Box<dyn std::error::Error>>{
  let a:Vec<_>=env::args().collect();if a.len()!=7&&a.len()!=8&&a.len()!=11{return Err("usage: draft conditioned diarizer pcm output budget [coverage|original]".into());}
  let method=a.get(7).map(String::as_str).unwrap_or("original");if method!="coverage"&&method!="original"{return Err("unknown planner".into());}
- let budget:f32=a[6].parse()?;if !(0.05..=0.5).contains(&budget){return Err("invalid budget".into());}
+ let budget:f32=a[6].parse()?;if !(0.0..=0.5).contains(&budget){return Err("invalid budget".into());}
  let start=Instant::now();let data=fs::read(&a[4])?;
  if data.is_empty()||data.len()%4!=0{return Err("invalid PCM".into());}
  let audio:Vec<f32>=data.chunks_exact(4).map(|c|f32::from_le_bytes(c.try_into().unwrap())).collect();
