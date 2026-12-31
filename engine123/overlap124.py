@@ -234,6 +234,7 @@ def packed_read(model,items,temp):
     rows=json.loads(path.read_text())["results"];assert len(rows)==len(packs)
     out=[]
     for p,r in zip(packs,rows):
+        assert sum(len(key(w)) for w in r["words"])==len(key(dict(text=r["text"]))),"packed native lexical timestamp mismatch"
         for w in r["words"]:
             a=w["start"]*SR;b=w["end"]*SR
             if not 0<=a<=b<=p["samples"]+.5*SR:raise ValueError("packed recognition clock")
@@ -371,7 +372,7 @@ def test():
     labels=[0,1,2];m=np.zeros((3,500),bool);m[0,:260]=1;m[1,150:350]=1;m[2,400:]=1
     plan_rows,stats=plan(labels,m,500*FRAME,{0:None,1:None,2:None},.8)
     assert plan_rows and all(x["pair"]==(0,1) for x in plan_rows)
-    assert stats["seconds"]<=.8*500*FRAME/SR
+    assert stats["budgetSeconds"]<=.8*500*FRAME/SR
     ref=[(0.,.4,"yes","a"),(.1,.5,"yes","b")]
     w=[dict(text="yes",start=0.,end=.4,speaker=0)]
     a=overlap_metrics(ref,w,[])
