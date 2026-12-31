@@ -1,0 +1,27 @@
+name: Threadmark 12.1 independent reference preflight
+on:
+  push:
+    branches: [verify/threadmark-121-reference]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [maptask, icsi]
+    env:
+      QA_CASE: ${{ matrix.family }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify public audio and human annotations, no recognizer
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.16.3
+          python -u engine121/preflight.py

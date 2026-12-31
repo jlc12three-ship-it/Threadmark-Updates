@@ -1,0 +1,75 @@
+{
+  "protocol": "Threadmark English shared-mic multi-speaker fixed qualification v1",
+  "status": "reserved before candidate scoring; not yet validated for reference availability, duration or annotation integrity",
+  "target": {
+    "minimumCorpusSpeed": 5.0,
+    "maximumCorpusWERRateExclusive": 0.1,
+    "speakerAccuracyMustNotRegress": true
+  },
+  "rawWER": "chronological native reference and hypothesis word onsets; Unicode alphanumeric normalized tokens; preserve fillers and simultaneous spoken words; tie break stable anonymous speaker order; separately report cpWER and matched timed-word speaker attribution",
+  "sameHardware": "paired released 12.0 and frozen candidate cold process with verified installed models, repeated twice on same runner; include recording decode, all inference, speaker checks, final transcript; separate actual queue tests",
+  "mapTask": {
+    "source": "https://groups.inf.ed.ac.uk/maptask/maptasknxt.html",
+    "signal": "equal gain mono fold-down of genuine two-person close microphones, NOT real room microphone",
+    "audioLicense": "CC BY; confirm exact attribution before publishing any results",
+    "annotationLicense": "CC BY-SA v2.2",
+    "development": [
+      "q1ec1 (failed reference speaker-count preflight; never scored)",
+      "q2nc1",
+      "q3ec4",
+      "q4nc4"
+    ],
+    "holdout": [
+      [
+        "q5ec2",
+        90,
+        120
+      ],
+      [
+        "q6nc3",
+        90,
+        120
+      ],
+      [
+        "q7ec4",
+        90,
+        120
+      ],
+      [
+        "q8nc5",
+        90,
+        120
+      ]
+    ]
+  },
+  "icsi": {
+    "source": "https://groups.inf.ed.ac.uk/ami/icsi/download/",
+    "mirrorRevision": "e0cf8ffbd8d4e6a876378e68bdba0119b382c9c8",
+    "signal": "original mixture of headset recordings, genuine group conversations",
+    "license": "CC BY 4.0",
+    "split": "Lhotse evaluation meeting subset; model pretraining exposure not independently verifiable",
+    "development": [
+      "Bmr021",
+      "Bns001"
+    ],
+    "holdout": [
+      [
+        "Bmr013",
+        600,
+        180
+      ],
+      [
+        "Bmr018",
+        600,
+        180
+      ],
+      [
+        "Bro021",
+        600,
+        180
+      ]
+    ]
+  },
+  "failurePolicy": "Log every unavailable or invalid sample. Never replace a valid underperforming sample. Preflight only checks file/reference integrity, no inference; if an invalid fixture is replaced, record reason and freeze replacement before candidate scoring.",
+  "scope": "Independent from Threadmark tuning; cross-check upstream checkpoint training overlap if known, disclose uncertainty. Neither corpus is a universal guarantee."
+}

@@ -13,7 +13,9 @@ from scipy.signal import resample_poly
 from specialist import fetch
 from scoring import tokens,overlapping,reference_rows
 ROOT="https://groups.inf.ed.ac.uk/maptask/"
-DEV=(("q1ec1",30,120),("q2nc1",30,120))
+# q1ec1 was rejected before inference: too little second-speaker speech.
+# Fixed alternative development IDs, not drawn from held-out quadrants.
+DEV=(("q2nc1",30,120),("q3ec4",30,120),("q4nc4",30,120))
 # Qualification IDs will be locked only after the public file index and durations
 # are validated. Do not use these unused quadrants for development.
 RESERVED_QUADS=(5,6,7,8)

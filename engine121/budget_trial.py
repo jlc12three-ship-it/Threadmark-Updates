@@ -18,8 +18,11 @@ ready()
 cases=[("AMI-"+name,lambda n=name:prepare(n,DIR,"balanced")) for name in ("ES2004a","ES2011a","ES2009a")]
 if os.getenv("QA_CASE")=="maptask":
     cases=[("MapTask-"+case[0],lambda c=case:maptask.prepare(c,DIR,APP/"models"/"fixture-lab")) for case in maptask.DEV]
+failures=0
 for name,prep in cases:
-    ref=prep()
+    try:ref=prep()
+    except Exception as e:
+        print("BUDGET121_FAILURE",name,type(e).__name__,str(e)[:250],flush=True);failures+=1;continue
     doc,base=run("12.0",loc="meeting",lang="en",n=0,model="rapid",flags=("--detail","efficient"))
     plans={(mode,fraction):plan(doc,fraction,mode) for mode in ("confidence","overlap","uniform","combined") for fraction in (.1,.2,.3)}
     r=reference_rows(ref);h=hypothesis_rows(doc);events=edit_events(r,h);N=len(r)
@@ -31,3 +34,5 @@ for name,prep in cases:
         rows.append(dict(mode=mode,budget=fraction,coreSeconds=p["coreSeconds"],decodeSeconds=p["decodeSeconds"],coveredErrors=count,
             coveredByType=dict(selected),totalErrors=len(events),reference=N,optimisticResidualWER=round(100*(len(events)-count)/N,2)))
     print("BUDGET121",json.dumps(dict(case=name,baseline=base,events=len(events),reference=N,plans=rows,scope="oracle error coverage, not actual corrected WER")),flush=True)
+
+if failures:raise SystemExit(f"{failures} invalid fixture(s)")
