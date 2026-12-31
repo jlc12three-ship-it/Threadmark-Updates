@@ -1,0 +1,63 @@
+    def _base_gap(self,audio,start,stop,words,live,gaps,hotwords):
+        """Cheap independent English verifier before a heavy Turbo retry.
+        A strong local agreement may explain a detector vacancy. Uncertain
+        output must continue through the existing independent Turbo path.
+        """
+        if not words or stop-start<12 or len(gaps)>2:return None
+        from model_cache import installed
+        from inference import _available_bytes
+        from audit_speech import speech_gaps
+        if not getattr(self,"checked_base_gap",False):
+            self.checked_base_gap=True;self.base_gap=None
+            if _available_bytes()>=2*1024**3:
+                folder=installed(self.path.parent,"base.en")
+                if folder:
+                    try:
+                        from faster_whisper import WhisperModel
+                        self.base_gap=WhisperModel(str(folder),device="cpu",compute_type="int8",cpu_threads=self.threads,local_files_only=True)
+                    except (RuntimeError,OSError,ValueError,MemoryError):pass
+        model=getattr(self,"base_gap",None)
+        if model is None:return None
+        self.base_gap_attempts=getattr(self,"base_gap_attempts",0)+1
+        try:
+            x=audio[round(start*RATE):round(stop*RATE)]
+            parts,_=model.transcribe(x,language="en",task="transcribe",word_timestamps=True,
+                        temperature=0.,condition_on_previous_text=False,beam_size=2,hotwords=hotwords or None)
+            parts=list(parts)
+            if not parts or any(not s.words or s.avg_logprob< -1 or s.no_speech_prob>.6 or s.compression_ratio>2.4 for s in parts):return None
+            local=[dict(text=w.word,start=round(start+w.start,3),end=round(start+w.end,3),probability=round(float(w.probability),3)) for s in parts for w in s.words]
+        except (RuntimeError,OSError,ValueError,MemoryError):return None
+        if any(len(lexical(w["text"]))!=1 for w in words+local):return None
+        old=lexical("".join(w["text"] for w in words));new=lexical("".join(w["text"] for w in local))
+        matcher=SequenceMatcher(None,old,new,autojunk=False)
+        if not old or sum(m.size for m in matcher.get_matching_blocks())!=len(old):return None
+        for i,j,n in matcher.get_matching_blocks():
+            for k in range(n):
+                a,b=words[i+k],local[j+k]
+                if abs((a["start"]+a["end"]-b["start"]-b["end"])/2)>.45:return None
+        missing=[]
+        for op,i,j,k,l in matcher.get_opcodes():
+            if op=="equal":continue
+            if op!="insert":return None
+            for w in local[k:l]:
+                if not .05<=w["end"]-w["start"]<=1.5 or w.get("probability",0)<.82 or not any(a-.12<=w["start"]<=w["end"]<=b+.12 for a,b in gaps):return None
+                if sum(max(0.,min(y,w["end"])-max(x,w["start"])) for x,y in live)<.6*(w["end"]-w["start"]):return None
+                missing.append(w)
+        if missing:
+            if len(missing)>12:return None
+            candidate=sorted(words+[dict(w,check_text=True) for w in missing],key=lambda w:(w["start"],w["end"]))
+            if any(a["end"]>b["start"]+.03 for a,b in zip(candidate,candidate[1:])):return None
+            if sum(b-a for a,b in speech_gaps(candidate,live))>=sum(b-a for a,b in gaps)-.6:return None
+            self.base_gap_accepted=getattr(self,"base_gap_accepted",0)+1
+            return candidate
+        # Do not suppress the stronger decoder merely because the cheap
+        # model repeated the same words. Require corroborated timing and
+        # a very quiet vacancy in both models; otherwise escalate.
+        if len(gaps)!=1 or any(w.get("probability",0)<.62 for w in local):return None
+        a,b=gaps[0]
+        if not 2<=b-a<=3.2:return None
+        region=audio[round(a*RATE):round(b*RATE)]
+        if not len(region) or float(np.sqrt(np.mean(region**2)))>.0025 or float(np.max(np.abs(region)))>.018:return None
+        if any(w["start"]<b-.15 and w["end"]>a+.15 for w in local):return None
+        self.base_gap_agreed=getattr(self,"base_gap_agreed",0)+1
+        return words
