@@ -85,7 +85,11 @@ def validate(e):
         assert all(len(k)==11 and k.startswith("z") and
                    all(c in "0123456789abcdef" for c in k[1:]) for k in text.split())
     for a,b,w,s in e["ref"]:
-        clock(a,b);anonymized(w)
+        # References are selected by onset; preserve exact annotation end
+        # even when a word straddles the fixed clip end. Do not clip or
+        # drop it, since that would change the paired scoring denominator.
+        assert math.isfinite(a) and math.isfinite(b) and 0 <= a < length and a <= b <= length+5.0
+        anonymized(w)
         assert s.startswith("r") and s[1:].isdigit()
     for words in [e["base"]]+[v["words"] for v in e["views"].values()]:
         for w in words:
