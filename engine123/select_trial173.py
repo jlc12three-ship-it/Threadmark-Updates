@@ -50,7 +50,9 @@ def read(folder,audio,chosen,turns,deadline,selective):
     if proc.returncode:raise RuntimeError('joint adapter failed '+str(proc.returncode))
     words,done=parse(out.read_text(encoding='utf8').splitlines(),chosen,turns)
     return words,done,time.monotonic()-tick
+def signature(words):return sorted((-1 if w.get('speaker') is None else w['speaker'],w['start'],w['end'],w['text']) for w in words)
 def test():
+    assert signature([{'speaker':None,'start':0.,'end':.1,'text':'a'},{'speaker':0,'start':0.,'end':.1,'text':'a'}])[0][0]==-1
     group_test()
     chosen=[dict(l=0,r=16000,labels=[0,63],cores=[(0,16000,0)])]
     turns=[dict(start=0.,end=1.,speaker=0),dict(start=0.,end=1.,speaker=1)]
@@ -110,7 +112,6 @@ def trial(name,fmt,audio,ref,cv,scv,index):
                 seconds=primarycost+jointcost+time.monotonic()-t
                 score(variant+'-'+policy,out,seconds,dict(s,joint=stats,completedWindows=len(done),actualSpeakerSeconds=actual,fullEquivalentSeconds=equivalent,budgetFraction=cap,estimatedHeadroom=headroom,jointCandidateWords=len(ja),confidenceWords=sum('jointConfidence' in w for w in ja),jointReadSeconds=readtime))
                 if policy=='open' and not expanded:
-                    signature=lambda words:sorted((w['speaker'],w['start'],w['end'],w['text']) for w in words)
                     reads[variant]=(signature(ja),signature(out),readtime)
         a,b=reads['full-paired'],reads['selected-paired']
         print('SELECT173_EQUIVALENCE',json.dumps(dict(case=name,acousticExact=a[0]==b[0],transcriptExact=a[1]==b[1],secondsSaved=a[2]-b[2])),flush=True)
@@ -131,4 +132,3 @@ if __name__=='__main__':
             trial(name,fmt,audio,ref,cv[name],scv[name],i)
         except Exception as e:failed+=1;print('SELECT173_FAILURE',name,type(e).__name__,str(e)[:220],flush=True);import traceback;traceback.print_exc()
     if failed:raise SystemExit(f'{failed} incomplete benchmark cases')
-
