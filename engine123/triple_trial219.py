@@ -83,7 +83,12 @@ if __name__=='__main__':
     cv=json.loads((ROOT/'engine123/speaker143-cv.json').read_text());scv=json.loads((ROOT/'engine123/sequence147-cv.json').read_text());fmt=os.environ['TM_INT_FORMAT'];failed=0
     cases=[('AMI-'+n,lambda n=n,s=s:fixture(n,DIR,s,120)) for n,s in (('ES2004a',780),('ES2011a',730),('ES2009a',1130))]+[('MapTask-'+c[0],lambda c=c:maptask.prepare(c,DIR,APP/'models'/'fixture-lab')) for c in maptask.DEV]
     with tempfile.TemporaryDirectory() as d:
-        modeldir=Path(d);neural.provision(modeldir);first=embedding_model(modeldir);del first
+        modeldir=Path(d)
+        if os.environ.get('TM_TRIPLE_MODEL'):
+            import shutil
+            shutil.copyfile(os.environ['TM_TRIPLE_MODEL'],modeldir/'pytorch_model.bin')
+        else:neural.provision(modeldir)
+        first=embedding_model(modeldir);del first
         for i,(case,prep) in enumerate(cases):
             try:
                 ref=prep()

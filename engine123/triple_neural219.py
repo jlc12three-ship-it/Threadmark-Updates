@@ -35,7 +35,7 @@ def load(path):
     # Explicit restricted tensor deserialization, no remote code.
     conf=torch.load(path,map_location='cpu',weights_only=True)
     assert isinstance(conf,dict) and conf['model_name']=='ConvTasNet'
-    args=conf['model_args'];assert args['n_src']==3 and args.get('sample_rate',SR)==SR
+    args=dict(conf['model_args']);args.setdefault('sample_rate',SR);assert args['n_src']==3 and args['sample_rate']==SR
     net=ConvTasNet(**args)
     net.load_state_dict(conf['state_dict'],strict=True)
     return net.eval()
