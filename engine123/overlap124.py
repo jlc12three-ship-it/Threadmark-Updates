@@ -299,12 +299,41 @@ def overlap_metrics(ref,words,turns):
     matched=sum(ov[i] for i,j in pairs)
     correct=sum(ov[i] and rr[i][3]==mapping.get(hh[j][3]) for i,j in pairs)
     total=sum(ov)
+    matched_by_ref={i:j for i,j in pairs}
+    # Diagnose missed detection versus missed ASR, only after hypotheses
+    # have been frozen. The global identity map comes from exclusive words.
+    # A "detected" overlap here requires both predicted voice activity AND
+    # the correct anonymous identity for the reference voice.
+    detections=defaultdict(int);duration_bins=defaultdict(lambda:dict(reference=0,matched=0,speakerCorrect=0))
+    for i,(token,a,b,who) in enumerate(rr):
+        if not ov[i]:continue
+        j=matched_by_ref.get(i);lex=(j is not None);sp=bool(lex and who==mapping.get(hh[j][3]))
+        binname="under250ms" if b-a<.25 else "250msAndLonger"
+        duration_bins[binname]["reference"]+=1
+        duration_bins[binname]["matched"]+=int(lex)
+        duration_bins[binname]["speakerCorrect"]+=int(sp)
+        native={q["speaker"] for q in turns if min(q["end"],b)-max(q["start"],a)>=min(.03,(b-a)*.35)}
+        has_overlap=len(native)>=2
+        has_target=any(mapping.get(f"Speaker {k+1}")==who for k in native)
+        detected=has_overlap and has_target
+        detections["overlapDetected"]+=int(has_overlap)
+        detections["overlapWithCorrectTargetActivity"]+=int(detected)
+        if not sp:
+            detections["speakerAttributedFailure"]+=1
+            detections["failureWithCorrectActivity" if detected else "failureWithoutCorrectActivity"]+=1
+        if not lex:detections["lexicalMissWithCorrectActivity" if detected else "lexicalMissWithoutCorrectActivity"]+=1
+    exclusive_ref=len(rr)-total
+    exclusive_match=sum(not ov[i] for i,j in pairs)
+    exclusive_good=sum(not ov[i] and rr[i][3]==mapping.get(hh[j][3]) for i,j in pairs)
     return dict(wer=raw["wer"],edits=raw["edits"],reference=raw["reference"],categories=categories,
       overlapReference=total,overlapChronologicalErrors=cat.get("deletions",0)+cat.get("substitutions",0),
       overlapTimeLexicalMatched=matched,overlapTimeSpeakerCorrect=correct,
       overlapChronologicalErrorRate=100*(cat.get("deletions",0)+cat.get("substitutions",0))/max(1,total),
       overlapTimedLexicalMissRate=100*(total-matched)/max(1,total),
-      overlapTimedSpeakerMissRate=100*(total-correct)/max(1,total))
+      overlapTimedSpeakerMissRate=100*(total-correct)/max(1,total),
+      overallTimedLexicalMatched=len(pairs),overallTimedSpeakerCorrect=exclusive_good+correct,
+      exclusiveReference=exclusive_ref,exclusiveTimedLexicalMatched=exclusive_match,exclusiveTimedSpeakerCorrect=exclusive_good,
+      overlapFailureDecomposition=dict(detections),overlapDurationBins=dict(duration_bins))
 def candidate(fmt,audio,ref,model,session,label):
     length=len(audio)/SR
     with tempfile.TemporaryDirectory() as d:
