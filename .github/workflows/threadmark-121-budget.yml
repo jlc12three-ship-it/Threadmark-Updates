@@ -1,0 +1,35 @@
+name: Threadmark 12.1 confidence budget diagnostic
+on:
+  push:
+    branches: [verify/threadmark-121-budget]
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [ami, maptask]
+    env:
+      QA_CASE: ${{ matrix.case }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Download and verify released 12.0
+        shell: python
+        run: |
+          import hashlib, urllib.request, shutil, zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v12.0/Threadmark-12.0-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='9f692aa87bf923419f155828c2adc5d75d2c3eab4c793dba6abd1ae26f02afb6'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Score blind verification budget against same raw word timing
+        working-directory: baseline/App
+        run: runtime/python.exe -B -X utf8 -u ../../engine121/budget_trial.py
