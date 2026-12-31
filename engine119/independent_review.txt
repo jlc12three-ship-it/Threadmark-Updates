@@ -1,0 +1,69 @@
+def _review_confidence_local(audio,words,args,duration):
+    """Bounded read-only English Thorough second opinions, no full rescan.
+
+    Focus on recognized uncertainty rather than model confidence alone.
+    An independently reported phrase must be bracketed by two matching
+    timed word pairs. Original words, times and confidence are untouched.
+    """
+    from transcription_overlap import normalized,midpoint,REPLIES,read_words
+    from model_cache import installed
+    from inference import _available_bytes
+    stats=dict(checked=0,suggestions=0,confirmed=0,audio_ms=0)
+    if args.language!="en" or args.model!="rapid" or args.detail!="thorough":return stats
+    if _available_bytes()<1536*1024**2:return stats
+    folder=installed(args.models,"base.en")
+    if folder is None:return stats
+    candidates=[]
+    for i in range(2,len(words)-2):
+        w=words[i];p=w.get("probability",0);key=normalized(w)
+        if not(w.get("check_text") or w.get("alternative") or p<.64):continue
+        if len(key)<3 or key in REPLIES or not .08<=w["end"]-w["start"]<=1.45 or any(ch.isdigit() for ch in w["text"]):continue
+        block=words[i-2:i+3];anch=(0,1,3,4)
+        if any(block[k].get("probability",0)<.58 or not normalized(block[k]) or block[k].get("alternative") for k in anch):continue
+        if any(not -.15<=b["start"]-a["end"]<=.42 for a,b in zip(block,block[1:])):continue
+        start=max(0.,block[0]["start"]-.25);stop=min(duration,block[-1]["end"]+.30)
+        if not .8<=stop-start<=5.5:continue
+        priority=(0 if w.get("alternative") else 1 if w.get("check_text") else 2,p)
+        candidates.append((priority,i,start,stop))
+    if not candidates:return stats
+    selected=[]
+    max_checks=min(8,max(1,int(duration/22)))
+    for _,i,a,b in sorted(candidates):
+        if any(a<y and b>x for _,x,y in selected):continue
+        selected.append((i,a,b))
+        if len(selected)>=max_checks:break
+    try:
+        from faster_whisper import WhisperModel
+        model=WhisperModel(str(folder),device="cpu",compute_type="int8",cpu_threads=min(4,THREADS),local_files_only=True)
+    except (OSError,RuntimeError,ValueError,MemoryError):return stats
+    def match(a,b):
+        return normalized(a)==normalized(b) and b["probability"]>=.62 and abs(midpoint(a)-midpoint(b))<=.33
+    for i,a,b in sorted(selected):
+        stats["checked"]+=1;stats["audio_ms"]+=round((b-a)*1000)
+        try:
+            # Independent model on original, unmodified audio; no
+            # language-model prompt containing primary candidate text.
+            alt=read_words(audio,model,a,b,None,"",3)
+        except (OSError,RuntimeError,ValueError,MemoryError):continue
+        block=words[i-2:i+3];target=block[2];pairs=[]
+        for x in range(len(alt)-3):
+            if not all(match(u,v) for u,v in zip(block[:2],alt[x:x+2])):continue
+            for y in range(x+3,min(len(alt)-1,x+6)):
+                if all(match(u,v) for u,v in zip(block[3:],alt[y:y+2])):pairs.append((x+2,y))
+        if len(pairs)!=1:continue
+        x,y=pairs[0];proposed=alt[x:y]
+        if not 1<=len(proposed)<=2 or any(not normalized(z) or z["probability"]<.66 or any(ch.isdigit() for ch in z["text"]) for z in proposed):continue
+        if sum(z["probability"] for z in proposed)/len(proposed)<.80:continue
+        if not(proposed[0]["start"]<target["end"] and proposed[-1]["end"]>target["start"] and
+               abs((proposed[0]["start"]+proposed[-1]["end"])/2-midpoint(target))<=.27):continue
+        text=" ".join(z["text"].strip() for z in proposed);key=" ".join(normalized(z) for z in proposed)
+        if key==normalized(target):
+            stats["confirmed"]+=1;continue
+        if key in REPLIES or not key:continue
+        prior=target.get("alternative")
+        if prior and normalized({"text":prior})!=normalized({"text":text}):continue
+        if not prior:
+            target["alternative"]=text;target["check_text"]=True;stats["suggestions"]+=1
+        else:stats["confirmed"]+=1
+    del model
+    return stats
