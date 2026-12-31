@@ -1,7 +1,7 @@
 name: Threadmark 12.2 compact native portability diagnosis
 on:
   push:
-    branches: [verify/threadmark-122-ort-probe]
+    branches: [verify/threadmark-122-ort-probe2]
 permissions:
   contents: read
 jobs:
@@ -26,6 +26,6 @@ jobs:
         run: cargo build --release
       - name: Compare fixed acoustic inputs across optimizer settings
         run: |
-          python -m pip install numpy==2.3.5
+          python -m pip install numpy==2.3.5 scipy==1.16.3
           Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | Format-List
           python -u engine122/ort_probe.py
