@@ -1,7 +1,7 @@
-name: Threadmark 12.2 bounded two-source separation
+name: Threadmark 12.3 actual separated overlap word recovery
 on:
   push:
-    branches: [verify/threadmark-122-separation]
+    branches: [verify/threadmark-123-separation-asr]
 permissions:
   contents: read
 jobs:
@@ -20,6 +20,6 @@ jobs:
         run: cargo build --release
       - name: Compare physical separation on model-selected real overlap
         run: |
-          python -m pip install numpy==2.3.5 scipy==1.16.3 onnxruntime==1.24.2
+          python -m pip install numpy==2.3.5 scipy==1.16.3 onnxruntime==1.24.2 onnx-asr==0.14.0 sherpa-onnx==1.12.38
           Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | Format-List
-          python -u engine122/separation_trial.py
+          python -u engine123/separation_asr.py

@@ -10,7 +10,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  let samples:Vec<f32>=bytes.chunks_exact(4).map(|c|f32::from_le_bytes(c.try_into().unwrap())).collect();
  if samples.iter().any(|s|!s.is_finite()){return Err("nonfinite PCM".into());}
  let env=parakeet_rs::ort::init().build()?;
- let mut model=Sortformer::with_config(&args[1],Some(ExecutionConfig::new().with_environment(env)),DiarizationConfig::default())?;
+ let mut model=Sortformer::with_config(&args[1],Some(ExecutionConfig::new().with_environment(env).with_intra_threads(2)),DiarizationConfig::default())?;
  let load=start.elapsed().as_secs_f64();
  let (pred,n)=model.predict_raw(samples,16000,1)?;
  let infer=start.elapsed().as_secs_f64();
