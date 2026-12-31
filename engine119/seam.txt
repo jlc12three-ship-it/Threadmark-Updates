@@ -1,0 +1,24 @@
+    if audit is not None:
+        # Both readings already exist; no additional model call. A strong
+        # lexical disagreement with four agreeing timed anchors is a review
+        # suggestion, never authority to overwrite the chosen word.
+        retained={id(w) for w in before+after}
+        first_blocks=list(blocks(previous));second_blocks=list(blocks(current))
+        for one,two in ((first_blocks,second_blocks),(second_blocks,first_blocks)):
+            index={}
+            for key,c in two:index.setdefault(key,[]).append(c)
+            for key,b in one:
+                w=b[2];identity=id(w)
+                if identity not in retained or identity in changes:continue
+                if w.get("probability",0)<.60:continue
+                matches=[c for c in index.get(key,()) if all(abs(midpoint(x)-midpoint(y))<=.18 for x,y in zip(b,c))]
+                if len(matches)!=1:continue
+                t=matches[0][2]
+                if t.get("probability",0)<.60 or min(t["end"],w["end"])-max(t["start"],w["start"])<.50*max(t["end"]-t["start"],w["end"]-w["start"]):continue
+                audit["comparisons"]=audit.get("comparisons",0)+1
+                if normalized(w)==normalized(t):
+                    audit["agreements"]=audit.get("agreements",0)+1
+                elif min(w["probability"],t["probability"])>=.70:
+                    if w.get("alternative") or w.get("check_text"):continue
+                    changes[identity]=dict(w,check_text=True,alternative=t["text"].strip())
+                    audit["conflicts"]=audit.get("conflicts",0)+1
