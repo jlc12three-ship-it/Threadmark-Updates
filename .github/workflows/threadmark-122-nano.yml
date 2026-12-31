@@ -1,0 +1,29 @@
+name: Threadmark 12.2 independent Nano acoustic model evaluation
+on:
+  push:
+    branches: [verify/threadmark-122-nano]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [ami, maptask]
+    env:
+      QA_CASE: ${{ matrix.family }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Pin independent CPU research runtime
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.16.3 onnxruntime==1.24.2 onnx-asr==0.14.0
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | Format-List
+      - name: Test existing fixed English development samples
+        run: python -u engine122/nano_trial.py
