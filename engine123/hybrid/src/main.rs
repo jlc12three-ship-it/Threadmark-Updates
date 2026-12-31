@@ -142,8 +142,36 @@ mod tests{
  }
 }
 
+// Research sidecar: local-only fixed model, actual additional wall time.
+// Accept only valid intervals of pre-existing identities and preserve every
+// original padded interval. No network or reference labels in this path.
+fn refine_segments(pcm:&str,out:&str,python:&str,script:&str,local_model:&str,default:&serde_json::Value,padded:&[SpeakerSegment],length:usize)->Result<Vec<SpeakerSegment>,Box<dyn std::error::Error>>{
+ let known=padded.iter().map(|s|s.speaker_id).collect::<BTreeSet<_>>();
+ let input=std::path::Path::new(out).with_extension("repair-input.json");
+ let output=std::path::Path::new(out).with_extension("repair-output.json");
+ let rows:Vec<_>=padded.iter().map(|s|serde_json::json!([s.start,s.end,s.speaker_id])).collect();
+ fs::write(&input,serde_json::to_vec(&serde_json::json!({"schema":1,"default":default,"padded":rows,"samples":length}))?)?;
+ let r=std::process::Command::new(python).arg(script).arg(pcm).arg(&input).arg(&output).arg(local_model).output()?;
+ if !r.status.success(){return Err(format!("local overlap repair failed: {}",String::from_utf8_lossy(&r.stderr).chars().take(350).collect::<String>()).into());}
+ let body:serde_json::Value=serde_json::from_slice(&fs::read(&output)?)?;
+ if body["schema"].as_u64()!=Some(1)||body["samples"].as_u64()!=Some(length as u64){return Err("repair schema mismatch".into());}
+ let mut result=Vec::new();
+ for v in body["segments"].as_array().ok_or("missing repair segments")?{
+  let q=v.as_array().ok_or("bad segment")?;if q.len()!=3{return Err("invalid segment".into());}
+  let start=q[0].as_u64().ok_or("noninteger start")?;let end=q[1].as_u64().ok_or("noninteger end")?;
+  let speaker_id=q[2].as_u64().ok_or("noninteger speaker")?.try_into()?;
+  if end<=start||end>length as u64||!known.contains(&speaker_id){return Err("repair interval or identity outside baseline".into());}
+  result.push(SpeakerSegment{start,end,speaker_id});
+ }
+ for old in padded{
+  if !result.iter().any(|s|s.speaker_id==old.speaker_id&&s.start<=old.start&&s.end>=old.end){return Err("repair removed baseline speaker activity".into());}
+ }
+ result.sort_by_key(|s|(s.start,s.end,s.speaker_id));
+ Ok(result)
+}
+
 fn main()->Result<(),Box<dyn std::error::Error>>{
- let a:Vec<_>=env::args().collect();if a.len()!=7&&a.len()!=8{return Err("usage: draft conditioned diarizer pcm output budget [coverage|original]".into());}
+ let a:Vec<_>=env::args().collect();if a.len()!=7&&a.len()!=8&&a.len()!=11{return Err("usage: draft conditioned diarizer pcm output budget [coverage|original]".into());}
  let method=a.get(7).map(String::as_str).unwrap_or("original");if method!="coverage"&&method!="original"{return Err("unknown planner".into());}
  let budget:f32=a[6].parse()?;if !(0.05..=0.5).contains(&budget){return Err("invalid budget".into());}
  let start=Instant::now();let data=fs::read(&a[4])?;
@@ -162,16 +190,20 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
   let (raw,n)=model.predict_raw(audio.clone(),16000,1).map_err(|e|e.to_string())?;
   let mut segments=Sortformer::post_process(&baseline,&raw,n);
   let count=segments.iter().map(|s|s.speaker_id).collect::<BTreeSet<_>>().len();
+  let default_rows=serde_json::Value::Array(segments.iter().map(|s|serde_json::json!([s.start,s.end,s.speaker_id])).collect());
   if count>=3{let config=DiarizationConfig{onset:0.45,offset:0.40,pad_onset:0.08,pad_offset:0.08,min_duration_on:0.,min_duration_off:0.,..Default::default()};segments=Sortformer::post_process(&config,&raw,n);}
-  Ok::<_,String>((model,segments,start.elapsed().as_secs_f64(),count))
+  Ok::<_,String>((model,segments,start.elapsed().as_secs_f64(),count,default_rows))
  };
- let ((doc,draft_time),(diar,segments,diar_time,count))=std::thread::scope(|scope|{
+ let ((doc,draft_time),(diar,mut segments,diar_time,count,default_rows))=std::thread::scope(|scope|{
   let handle=scope.spawn(draft_lane);let di=diar_lane();let dr=handle.join().map_err(|_|"draft worker panic".to_string())?;
   Ok::<_,String>((dr?,di?))
  })?;
  if !doc.text.chars().any(|c|c.is_alphanumeric()){return Err("native draft produced no lexical speech".into());}
  let draft_words:Vec<_>=doc.tokens.iter().map(|w|serde_json::json!({"text":w.text,"start":w.start,"end":w.end})).collect();
  let anchors:Vec<_>=doc.tokens.iter().filter(|w|w.text.chars().any(|c|c.is_alphanumeric())).map(|w|((w.start as f64*RATE as f64).max(0.)as usize,(w.end as f64*RATE as f64).max(0.)as usize)).collect();
+ let repair_started=Instant::now();let mut repair_applied=false;
+ if a.len()==11&&count>=3{segments=refine_segments(&a[4],&a[5],&a[8],&a[9],&a[10],&default_rows,&segments,audio.len())?;repair_applied=true;}
+ let repair_seconds=repair_started.elapsed().as_secs_f64();
  let (cores,decode,uncertain,gaps)=if method=="coverage"{plan_coverage(&segments,&anchors,audio.len(),budget)}else{plan(&segments,&anchors,audio.len(),budget)};
  let prefill=start.elapsed().as_secs_f64();let mut selected=Vec::new();
  if !decode.is_empty(){
@@ -196,6 +228,6 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  let ranges=|xs:&[Span]|->Vec<_>{xs.iter().map(|s|[s.0 as f64/RATE as f64,s.1 as f64/RATE as f64]).collect()};
  fs::write(&a[5],serde_json::to_vec(&serde_json::json!({"draftText":doc.text,"draft":draft_words,"conditioned":selected,"diarization":turns,
  "core":ranges(&cores),"decode":ranges(&decode),"decodeSeconds":total(&decode)as f64/RATE as f64,"draftSeconds":draft_time,
- "diarizationDoneSeconds":diar_time,"prefillSeconds":prefill,"seconds":start.elapsed().as_secs_f64(),"budget":budget,"planner":method,"detectedSpeakers":count,
+ "diarizationDoneSeconds":diar_time,"prefillSeconds":prefill,"seconds":start.elapsed().as_secs_f64(),"budget":budget,"planner":method,"repairApplied":repair_applied,"repairSeconds":repair_seconds,"detectedSpeakers":count,
  "uncertainWords":uncertain,"uncoveredTurns":gaps}))?)?;Ok(())
 }
