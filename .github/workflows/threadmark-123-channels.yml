@@ -1,0 +1,43 @@
+name: Threadmark 12.3 physical microphone acoustic diagnostic
+on:
+  push:
+    branches: [verify/threadmark-123-channels]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: windows-2022
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [ami, maptask]
+    env:
+      QA_CASE: ${{ matrix.case }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build native multi-window recognizer
+        working-directory: engine123/hybrid
+        run: cargo build --release --bin voice_reads
+      - name: Download verified isolated draft model
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.16.3 onnx==1.20.0 onnxruntime==1.24.2
+          python -u engine121/draft_assets.py models/draft
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc engine122/cpucheck.rs -O -o cpucheck.exe
+          $vnni = & .\cpucheck.exe
+          if ($vnni -eq "true") {
+            Add-Content $env:GITHUB_ENV "TM_DRAFT_DIR=models/draft"
+          } else {
+            python -c "import sys;sys.path.insert(0,'engine122');from u8_recode import model_dir;from pathlib import Path;model_dir(Path('models/draft'),Path('models/draft-u8'))"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Add-Content $env:GITHUB_ENV "TM_DRAFT_DIR=models/draft-u8"
+          }
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors
+      - name: Physical microphone diagnostic
+        run: python -u engine123/channel_trial.py
