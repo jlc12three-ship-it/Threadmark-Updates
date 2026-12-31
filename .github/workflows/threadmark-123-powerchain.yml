@@ -1,0 +1,32 @@
+name: Threadmark 12.3 overlap-window identity propagation
+on:
+  push:
+    branches: [verify/threadmark-123-powerchain]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [ami, extended, maptask]
+    env:
+      QA_CASE: ${{ matrix.family }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build isolated native diarizer
+        working-directory: engine122/diar
+        run: cargo build --release
+      - name: Evaluate raw activity thresholds on human annotations
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.16.3 onnxruntime==1.23.2
+          python -u engine122/diar_score.py
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors
+          python -u engine123/powerchain_trial.py
