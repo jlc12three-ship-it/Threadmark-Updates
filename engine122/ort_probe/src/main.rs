@@ -3,14 +3,15 @@ use parakeet_rs::ort::session::builder::GraphOptimizationLevel;
 use std::{env,fs,time::Instant};
 fn main()->Result<(),Box<dyn std::error::Error>>{
  let a:Vec<_>=env::args().collect();
- if a.len()!=5{return Err("usage: model pcm output optimization_level".into());}
+ if a.len()!=6{return Err("usage: model pcm output optimization_level threads".into());}
  let data=fs::read(&a[2])?;
  if data.is_empty()||data.len()%4!=0{return Err("invalid PCM".into());}
  let audio:Vec<f32>=data.chunks_exact(4).map(|c|f32::from_le_bytes(c.try_into().unwrap())).collect();
  if audio.iter().any(|v|!v.is_finite()){return Err("nonfinite PCM".into());}
- let level=a[4].parse::<usize>()?;
+ let level=a[4].parse::<usize>()?;let threads=a[5].parse::<usize>()?;
+ if ![1,2,4].contains(&threads){return Err("invalid thread count".into());}
  let start=Instant::now();let env=parakeet_rs::ort::init().build()?;
- let mut cfg=ExecutionConfig::new().with_environment(env).with_intra_threads(2);
+ let mut cfg=ExecutionConfig::new().with_environment(env).with_intra_threads(threads);
  cfg=cfg.with_custom_configure(move |s|s.with_optimization_level(match level{1=>GraphOptimizationLevel::Level1,2=>GraphOptimizationLevel::Level2,_=>GraphOptimizationLevel::Level3}).map_err(Into::into));
  let mut model=ParakeetTDT::from_pretrained(&a[1],Some(cfg))?;
  let load=start.elapsed().as_secs_f64();

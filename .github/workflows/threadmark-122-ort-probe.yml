@@ -1,7 +1,7 @@
 name: Threadmark 12.2 compact native portability diagnosis
 on:
   push:
-    branches: [verify/threadmark-122-ort-probe2]
+    branches: [verify/threadmark-122-thread-probe]
 permissions:
   contents: read
 jobs:
