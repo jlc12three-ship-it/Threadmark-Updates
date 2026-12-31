@@ -1,0 +1,44 @@
+{
+  "engine/speech_language.py": {
+    "before": "7ce72cbda17af7f7ad859cf9e32ffe7f44214a9eebd39928376259ab32f1977b",
+    "after": "d68deac672bd7c546172cb59f413f549374bf5301b4c7e9f831b8e49df140c67",
+    "edits": [
+      [
+        7,
+        7,
+        "    \"ro\": \"Română\", \"hu\": \"Magyar\", \"sv\": \"Svenska\",\n"
+      ],
+      [
+        12,
+        12,
+        "RAPID_UNQUALIFIED = frozenset({\"ro\", \"hu\", \"sv\"})\n"
+      ],
+      [
+        13,
+        13,
+        "    \"ro\": \"da nu bine sigur exact mulțumesc înțeleg așteaptă ajunge ce cine când de ce cum unde niciodată mereu poate deja aha hm hmm salut\",\n    \"hu\": \"igen nem jó rendben persze pontosan köszönöm értem várj elég mi ki mikor miért hogyan hol soha mindig talán már aha hm üdv\",\n    \"sv\": \"ja nej bra okej visst precis tack förstår vänta räcker vad vem när varför hur var aldrig alltid kanske redan aha hm hej\",\n"
+      ],
+      [
+        28,
+        28,
+        "    if language in RAPID_UNQUALIFIED and model not in {\"turbo\", \"turbo-int8\", \"large-v3\", \"large-v3-int8\"}:\n        raise ValueError(f\"For {LANGUAGES[language]} choose Turbo or Full (including Compact models). Rapid is not yet qualified for this language.\")\n"
+      ]
+    ]
+  },
+  "web/app.js": {
+    "before": "0ce5ae2ea4410bda6b8d3368ab7a7dec5692db6f14dd4651ef941fd7495f0038",
+    "after": "674bc19859f4db853a821af585932f8879e6b7991197174bc93b66595f90b6ef",
+    "edits": [
+      [
+        17,
+        17,
+        "  if ([\"ro\", \"hu\", \"sv\"].includes(language)) return [\"turbo\", \"turbo-int8\", \"large-v3\", \"large-v3-int8\"].includes(id);\n"
+      ],
+      [
+        25,
+        25,
+        "  ro: \"Romanian · Română\", hu: \"Hungarian · Magyar\", sv: \"Swedish · Svenska\",\n"
+      ]
+    ]
+  }
+}
