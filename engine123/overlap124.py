@@ -19,6 +19,7 @@ from scipy.optimize import linear_sum_assignment
 from vox_trial import native_pipeline,native_read,enrollment,intervals,mask,SR,FRAME
 from separator_engine import get_model,infer
 from draft_assets import fetch
+from short_residual import residual_identity
 from lattice import key,mid,width,word_support,lattice
 from speaker_path import assign
 from consensus import residual_recovery
@@ -162,9 +163,15 @@ def sources(model,session,label,raw,turns,draft,temp):
                 separated=infer(session,xx,label)[:,q:q+len(x)]
             else:separated=infer(session,x,label)
             if not np.all(np.isfinite(separated)) or np.max(np.abs(separated))<1e-5:raise ValueError("empty separated signal")
-            mapping,sim=identity(model,separated,sample_mask(m,l,h),labels,pair,enroll)
-            if mapping is None:failures["ambiguous identity"]+=1;continue
-            wid=len(accepted);accepted.append(dict(item,window=wid))
+            local=sample_mask(m,l,h)
+            mapping,sim=identity(model,separated,local,labels,pair,enroll)
+            method="two-sided"
+            if mapping is None:
+                rescue=residual_identity(separated,local,labels,pair,sim)
+                if rescue is None:failures["ambiguous identity"]+=1;continue
+                mapping,evidence=rescue;method="short-residual"
+            else:evidence=None
+            wid=len(accepted);accepted.append(dict(item,window=wid,identity=method))
             for i,who in enumerate(pair):
                 src=separated[mapping[i]].copy()
                 peak=float(np.max(np.abs(src)))
@@ -172,9 +179,9 @@ def sources(model,session,label,raw,turns,draft,temp):
                 # No artificial time compression or resampling. Gain only.
                 src*=min(8.,.5/peak)
                 p=temp/f"isolated-{wid}-{i}.pcm";src.astype("<f4").tofile(p)
-                results.append(dict(path=p,start=l/SR,end=h/SR,speaker=who,margin=None,window=wid))
+                results.append(dict(path=p,start=l/SR,end=h/SR,speaker=who,margin=method,window=wid))
         except Exception as e:failures[type(e).__name__+":"+str(e)[:100]]+=1
-    return results,accepted,dict(stats,enrolled=len(enroll),assigned=len(accepted),failed=dict(failures),seconds=time.monotonic()-tick)
+    return results,accepted,dict(stats,enrolled=len(enroll),assigned=len(accepted),shortRescued=sum(x["identity"]=="short-residual" for x in accepted),failed=dict(failures),seconds=time.monotonic()-tick)
 def retain(words,accepted,turns):
     out=[]
     for w in words:
@@ -186,7 +193,7 @@ def retain(words,accepted,turns):
         if any(key(q)==key(w) and q["speaker"]==who and abs(mid(q)-t)<=.22 for q in out):continue
         out.append(dict(w))
     return out
-def replacement(base,recovered,windows):
+def replacement(base,usable,selected):
     """Experimental full local replacement, only with real two-source reads
     agreeing with at least part of the primary lexical view. Never promote
     without full-WER/insertions and speaker gates. Original words retained
@@ -256,19 +263,21 @@ def candidate(fmt,audio,ref,model,session,label):
         recovered=retain(reads,windows,turns)
         processing=time.monotonic()-tick
         variants=[]
-        for mode in ("additive","replace-local"):
+        for mode in ("strict-additive","short-additive","strict-replace-local","short-replace-local"):
             start=time.monotonic()
-            if recovered:
-                if mode=="additive":
-                    out,_,_=lattice(draft,cond+recovered,turns,False);out,_=assign(out,turns,cond+recovered)
-                    out,_,_=residual_recovery(out,cond+recovered,turns);out,_=assign(out,turns,cond+recovered);replaced=0
+            usable=[w for w in recovered if not mode.startswith("strict") or w.get("margin")=="two-sided"]
+            selected=[w for w in windows if not mode.startswith("strict") or w["identity"]=="two-sided"]
+            if usable:
+                if mode.endswith("additive"):
+                    out,_,_=lattice(draft,cond+usable,turns,False);out,_=assign(out,turns,cond+usable)
+                    out,_,_=residual_recovery(out,cond+usable,turns);out,_=assign(out,turns,cond+usable);replaced=0
                 else:out,replaced=replacement(base,recovered,windows)
             else:out=base;replaced=0
             elapsed=processing+time.monotonic()-start
             variants.append(dict(mode=mode,seconds=elapsed,speed=length/elapsed,replaced=replaced,metrics=overlap_metrics(ref,out,turns)))
         return dict(draft=overlap_metrics(ref,primary,turns),baseline=overlap_metrics(ref,base,turns),
            baselineSeconds=baseline_time,baselineSpeed=length/baseline_time,plan=stats,readSeconds=read_seconds,
-           words=len(reads),retained=len(recovered),verificationFailure=bool(stats["windows"] and (not items or not recovered)),variants=variants)
+           words=len(reads),retained=len(recovered),shortWords=sum(w.get("margin")=="short-residual" for w in recovered),verificationFailure=bool(stats["windows"] and (not items or not recovered)),variants=variants)
 def test():
     labels=[0,1,2];m=np.zeros((3,500),bool);m[0,:260]=1;m[1,150:350]=1;m[2,400:]=1
     plan_rows,stats=plan(labels,m,500*FRAME,{0:None,1:None,2:None},.8)
