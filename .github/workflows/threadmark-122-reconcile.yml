@@ -1,7 +1,7 @@
-name: Threadmark 12.2 one-pass selective Turbo acoustic capsule
+name: Threadmark 12.3 risk-budget native hybrid and speaker path
 on:
   push:
-    branches: [verify/threadmark-122-capsule]
+    branches: [verify/threadmark-123-risk-hybrid]
 permissions:
   contents: read
 jobs:
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build isolated batch research executable
-        working-directory: engine122/reconcile
+        working-directory: engine123/hybrid
         run: cargo build --release
       - name: Download and verify released 12.0
         shell: python
@@ -59,7 +59,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -u engine122/lattice.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -u engine122/capsule.py
+          python -u engine123/speaker_path.py
       - name: Paired native word and speaker results
         working-directory: baseline/App
-        run: runtime/python.exe -B -X utf8 -u ../../engine122/capsule_trial.py
+        run: runtime/python.exe -B -X utf8 -u ../../engine123/risk_trial.py

@@ -1,0 +1,111 @@
+// Bounded two-lane hybrid. Audio not modified; conditioned reads only
+// contested speaker or uncovered-activity regions, with real native clocks.
+use parakeet_rs::{ExecutionConfig,ParakeetTDT,MultitalkerTDT,MultitalkerTDTConfig,TimestampMode,Transcriber};
+use parakeet_rs::sortformer::{Sortformer,DiarizationConfig,SpeakerSegment};
+use std::{env,fs,time::Instant,collections::BTreeSet};
+const RATE:usize=16000;
+#[derive(Clone,Copy,Debug)]
+struct Span(usize,usize);
+fn merge(mut spans:Vec<Span>)->Vec<Span>{
+ spans.sort_by_key(|s|s.0);let mut out:Vec<Span>=Vec::new();
+ for s in spans{if s.1<=s.0{continue;}if let Some(last)=out.last_mut(){if s.0<=last.1{last.1=last.1.max(s.1);continue;}}out.push(s);}out
+}
+fn total(sp:&[Span])->usize{sp.iter().map(|s|s.1-s.0).sum()}
+fn intersects(a:Span,b:Span)->usize{a.1.min(b.1).saturating_sub(a.0.max(b.0))}
+fn overlaps(segs:&[SpeakerSegment])->Vec<Span>{
+ let mut out=Vec::new();for(i,a)in segs.iter().enumerate(){for b in &segs[i+1..]{
+  if a.speaker_id!=b.speaker_id{let s=Span(a.start.max(b.start)as usize,a.end.min(b.end)as usize);if s.1>s.0{out.push(s);}}
+ }}merge(out)
+}
+fn plan(segs:&[SpeakerSegment],words:&[(usize,usize)],length:usize,budget:f32)->(Vec<Span>,Vec<Span>,usize,usize){
+ let ov=overlaps(segs);let cap=(length as f64*budget as f64).floor()as usize;
+ let mut uncertain=Vec::new();
+ for &(a,b) in words{
+  let w=Span(a,b.max(a+1));let mut support=std::collections::BTreeMap::new();
+  for t in segs{let d=intersects(w,Span(t.start as usize,t.end as usize));if d>0{*support.entry(t.speaker_id).or_insert(0usize)+=d;}}
+  let mut levels:Vec<_>=support.values().copied().collect();levels.sort_unstable_by(|a,b|b.cmp(a));
+  let span=(w.1-w.0)as f64;let top=levels.first().copied().unwrap_or(0)as f64/span;let second=levels.get(1).copied().unwrap_or(0)as f64/span;
+  if top<0.6||top-second<0.35{uncertain.push(w);}
+ }
+ let mut gaps=Vec::new();
+ for t in segs{
+  let a=t.start as usize;let b=t.end as usize;
+  if b.saturating_sub(a)<RATE/5{continue;}
+  // Evidence of a voiced turn not represented by draft words. This is a
+  // risk signal only; it may also be non-lexical sound.
+  let buffered=Span(a.saturating_sub(RATE/6),(b+RATE/6).min(length));
+  if !words.iter().any(|&(x,y)|intersects(buffered,Span(x,y.max(x+1)))>0){gaps.push(Span(a,b));}
+ }
+ let mut candidates=Vec::new();
+ for a in (0..length).step_by(2*RATE){
+  let b=(a+2*RATE).min(length);let core=Span(a,b);
+  let overlap:usize=ov.iter().map(|&s|intersects(s,core)).sum();
+  let unclear=uncertain.iter().filter(|&&s|intersects(s,core)>0).count();
+  let missing:usize=gaps.iter().map(|&s|intersects(s,core)).sum();
+  let risk=overlap as f64+unclear as f64*0.16*RATE as f64+0.6*missing.min(RATE)as f64;
+  if risk>=RATE as f64*0.045{candidates.push((risk,core));}
+ }
+ candidates.sort_by(|a,b|b.0.total_cmp(&a.0).then(a.1.0.cmp(&b.1.0)));
+ let mut cores=Vec::new();let mut decode=Vec::new();
+ for (_,core) in candidates{
+  let ctx=Span(core.0.saturating_sub(RATE),(core.1+RATE).min(length));let mut trial=decode.clone();trial.push(ctx);trial=merge(trial);
+  if total(&trial)<=cap{decode=trial;cores.push(core);}
+ }
+ (merge(cores),decode,uncertain.len(),gaps.len())
+}
+fn main()->Result<(),Box<dyn std::error::Error>>{
+ let a:Vec<_>=env::args().collect();if a.len()!=7{return Err("usage: draft conditioned diarizer pcm output budget".into());}
+ let budget:f32=a[6].parse()?;if !(0.05..=0.5).contains(&budget){return Err("invalid budget".into());}
+ let start=Instant::now();let data=fs::read(&a[4])?;
+ if data.is_empty()||data.len()%4!=0{return Err("invalid PCM".into());}
+ let audio:Vec<f32>=data.chunks_exact(4).map(|c|f32::from_le_bytes(c.try_into().unwrap())).collect();
+ if audio.iter().any(|x|!x.is_finite())||audio.len()>180*RATE{return Err("bad or overlong PCM".into());}
+ let env=parakeet_rs::ort::init().build()?;let cfg=ExecutionConfig::new().with_environment(env);
+ let draft_lane=||{
+  let mut model=ParakeetTDT::from_pretrained_with_joint_config(&a[1],Some(cfg.clone().with_intra_threads(2)),Some(cfg.clone().with_intra_threads(1))).map_err(|e|e.to_string())?;
+  let doc=model.transcribe_samples(audio.clone(),16000,1,Some(TimestampMode::Words)).map_err(|e|e.to_string())?;
+  Ok::<_,String>((doc,start.elapsed().as_secs_f64()))
+ };
+ let diar_lane=||{
+  let baseline=DiarizationConfig{onset:0.5,offset:0.5,pad_onset:0.,pad_offset:0.,min_duration_on:0.,min_duration_off:0.,..Default::default()};
+  let mut model=Sortformer::with_config(&a[3],Some(cfg.clone().with_intra_threads(2)),baseline.clone()).map_err(|e|e.to_string())?;
+  let (raw,n)=model.predict_raw(audio.clone(),16000,1).map_err(|e|e.to_string())?;
+  let mut segments=Sortformer::post_process(&baseline,&raw,n);
+  let count=segments.iter().map(|s|s.speaker_id).collect::<BTreeSet<_>>().len();
+  if count>=3{let config=DiarizationConfig{onset:0.45,offset:0.40,pad_onset:0.08,pad_offset:0.08,min_duration_on:0.,min_duration_off:0.,..Default::default()};segments=Sortformer::post_process(&config,&raw,n);}
+  Ok::<_,String>((model,segments,start.elapsed().as_secs_f64(),count))
+ };
+ let ((doc,draft_time),(diar,segments,diar_time,count))=std::thread::scope(|scope|{
+  let handle=scope.spawn(draft_lane);let di=diar_lane();let dr=handle.join().map_err(|_|"draft worker panic".to_string())?;
+  Ok::<_,String>((dr?,di?))
+ })?;
+ if !doc.text.chars().any(|c|c.is_alphanumeric()){return Err("native draft produced no lexical speech".into());}
+ let draft_words:Vec<_>=doc.tokens.iter().map(|w|serde_json::json!({"text":w.text,"start":w.start,"end":w.end})).collect();
+ let anchors:Vec<_>=doc.tokens.iter().filter(|w|w.text.chars().any(|c|c.is_alphanumeric())).map(|w|((w.start as f64*RATE as f64).max(0.)as usize,(w.end as f64*RATE as f64).max(0.)as usize)).collect();
+ let (cores,decode,uncertain,gaps)=plan(&segments,&anchors,audio.len(),budget);
+ let prefill=start.elapsed().as_secs_f64();let mut selected=Vec::new();
+ if !decode.is_empty(){
+  let cond=ParakeetTDT::from_pretrained_with_joint_config(&a[2],Some(cfg.clone().with_intra_threads(4)),Some(cfg.clone().with_intra_threads(1)))?;
+  let mut model=MultitalkerTDT::new(cond,diar).with_config(MultitalkerTDTConfig{chunk_seconds:12.,min_speech_seconds:0.08,..Default::default()});
+  for p in &decode{
+   let local:Vec<_>=segments.iter().filter_map(|s|{
+    let lo=(s.start as usize).max(p.0);let hi=(s.end as usize).min(p.1);
+    if hi<=lo{None}else{Some(SpeakerSegment{start:(lo-p.0)as u64,end:(hi-p.0)as u64,speaker_id:s.speaker_id})}
+   }).collect();
+   let rows=model.transcribe_with_segments(&audio[p.0..p.1],&local)?;
+   let offset=p.0 as f64/RATE as f64;
+   for u in rows{for w in u.words{
+    let t=(w.start as f64+w.end as f64)/2.+offset;
+    if cores.iter().any(|c|c.0 as f64/RATE as f64<=t&&t<c.1 as f64/RATE as f64){
+     selected.push(serde_json::json!({"text":w.text,"start":w.start as f64+offset,"end":w.end as f64+offset,"speaker":u.speaker_id}));
+    }
+   }}
+  }
+ }
+ let turns:Vec<_>=segments.iter().map(|s|serde_json::json!({"start":s.start as f64/RATE as f64,"end":s.end as f64/RATE as f64,"speaker":s.speaker_id})).collect();
+ let ranges=|xs:&[Span]|->Vec<_>{xs.iter().map(|s|[s.0 as f64/RATE as f64,s.1 as f64/RATE as f64]).collect()};
+ fs::write(&a[5],serde_json::to_vec(&serde_json::json!({"draftText":doc.text,"draft":draft_words,"conditioned":selected,"diarization":turns,
+ "core":ranges(&cores),"decode":ranges(&decode),"decodeSeconds":total(&decode)as f64/RATE as f64,"draftSeconds":draft_time,
+ "diarizationDoneSeconds":diar_time,"prefillSeconds":prefill,"seconds":start.elapsed().as_secs_f64(),"budget":budget,"detectedSpeakers":count,
+ "uncertainWords":uncertain,"uncoveredTurns":gaps}))?)?;Ok(())
+}
