@@ -1,0 +1,42 @@
+name: Verify public Threadmark 11.9 update
+on:
+  push:
+    branches: [verify/threadmark-11.9-live]
+permissions:
+  contents: read
+jobs:
+  verify-release:
+    runs-on: windows-2022
+    timeout-minutes: 22
+    env:
+      EXPECTED_DELTA: '4b7edeb6ef01088fd47e4573781b690a25ab9fc772617a8e99173b13dd533c3d'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download, verify and unpack Threadmark 11.8
+        shell: python
+        run: |
+          from pathlib import Path
+          import urllib.request, hashlib, shutil, zipfile, os
+          url = 'https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.8/Threadmark-11.8-Setup.exe'
+          with urllib.request.urlopen(url, timeout=100) as r, open('tm.exe','wb') as f:
+              shutil.copyfileobj(r,f)
+          with open('tm.exe','rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == '91f13841039359f828e14daad6b02cba09113316823ffab089705340f9cd0713'
+          with zipfile.ZipFile('tm.exe') as z:
+              z.extractall('baseline')
+          print('Logical processors',os.cpu_count())
+      - name: Verify signed notices, automatic upgrade and a second launch from the original shortcut
+        run: |
+          Copy-Item engine119/verify_live_119.py toolbox/infrastructure/verify_live_119.py
+          python -B -X utf8 -u toolbox/infrastructure/verify_live_119.py
+
