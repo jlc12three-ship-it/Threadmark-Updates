@@ -1,0 +1,85 @@
+// Research only: collect single-target windows with exact source clocks.
+use parakeet_rs::{ExecutionConfig,ParakeetTDT,TimestampMode,Transcriber};
+use serde_json::{Value,json};
+use std::{env,fs,time::Instant};
+const SR:usize=16000;const HOP:usize=1280;const GUARD:usize=5*HOP;const MAX_PACK:usize=18*SR;
+type Span=(usize,usize);
+type Turn=(usize,usize,usize);
+fn span(q:&Value,n:usize)->Result<Span,Box<dyn std::error::Error>>{
+ let l=q[0].as_u64().ok_or("span start")? as usize;let r=q[1].as_u64().ok_or("span end")?as usize;
+ if r<=l||r>n{return Err("invalid span".into());}Ok((l,r))
+}
+fn masks(turns:&[Turn],speaker:usize,l:usize,r:usize,soft:bool)->(Vec<f32>,Vec<f32>){
+ let count=(r-l).div_ceil(HOP);let mut target=Vec::with_capacity(count);let mut other=Vec::with_capacity(count);
+ for i in 0..count{
+  let a=l+i*HOP;let b=(a+HOP).min(r);let mut f=0;let mut g=0;
+  for &(x,y,s) in turns{let v=b.min(y).saturating_sub(a.max(x));if s==speaker{f=f.max(v);}else{g=g.max(v);}}
+  let val=|q:usize|if q==0{0.0}else if soft{(q as f32/(b-a)as f32+0.12).min(1.0)}else{1.0};
+  target.push(val(f));other.push(val(g));
+ }(target,other)
+}
+struct Piece{offset:usize,l:usize,r:usize,cores:Vec<Span>}
+fn map_word(x:f64,y:f64,pieces:&[Piece])->Option<(f64,f64)>{
+ if !x.is_finite()||!y.is_finite()||y<x{return None;}
+ for p in pieces{
+  if x<p.offset as f64||y>(p.offset+p.r-p.l)as f64{continue;}
+  let a=x-p.offset as f64+p.l as f64;let b=y-p.offset as f64+p.l as f64;
+  if p.cores.iter().any(|&(l,r)|(a+b)/2.0>=l as f64&&(a+b)/2.0<r as f64){return Some((a/SR as f64,b/SR as f64));}
+ }None
+}
+fn guard(signal:&mut Vec<f32>,target:&mut Vec<f32>,other:&mut Vec<f32>){
+ signal.resize(signal.len()+GUARD,0.0);target.resize(target.len()+GUARD/HOP,0.0);other.resize(other.len()+GUARD/HOP,0.0);
+}
+fn main()->Result<(),Box<dyn std::error::Error>>{
+ let a:Vec<_>=env::args().collect();if a.len()!=6{return Err("usage: model pcm plan output hard|primed|soft-primed".into());}
+ let mode=&a[5];if !["hard","primed","soft-primed"].contains(&mode.as_str()){return Err("invalid mode".into());}
+ let start=Instant::now();let bytes=fs::read(&a[2])?;
+ if bytes.is_empty()||bytes.len()%4!=0||bytes.len()>180*SR*4{return Err("invalid audio".into());}
+ let pcm:Vec<f32>=bytes.chunks_exact(4).map(|q|f32::from_le_bytes(q.try_into().unwrap())).collect();
+ if pcm.iter().any(|x|!x.is_finite()){return Err("invalid signal".into());}
+ let plan:Value=serde_json::from_slice(&fs::read(&a[3])?)?;let mut turns=Vec::new();
+ for q in plan["turns"].as_array().ok_or("turns")?{let(l,r)=span(q,pcm.len())?;let s=q[2].as_u64().ok_or("speaker")?as usize;if s>=64{return Err("speaker".into());}turns.push((l,r,s));}
+ let env=parakeet_rs::ort::init().build()?;let cfg=ExecutionConfig::new().with_environment(env);
+ let mut model=ParakeetTDT::from_pretrained_with_joint_config(&a[1],Some(cfg.clone().with_intra_threads(4)),Some(cfg.with_intra_threads(1)))?;
+ let loaded=start.elapsed().as_secs_f64();let mut words=Vec::new();let mut decoded=0;let mut rejected=0;
+ for pack in plan["packs"].as_array().ok_or("packs")?{
+  let speaker=pack["speaker"].as_u64().ok_or("pack speaker")?as usize;
+  let reserve=pack["reservedSamples"].as_u64().ok_or("reserve")?as usize;
+  if reserve>MAX_PACK||speaker>=64{return Err("pack bound".into());}
+  let mut signal=Vec::new();let mut target=Vec::new();let mut other=Vec::new();let mut pieces=Vec::new();
+  let primer=if mode!="hard"&&!pack["primer"].is_null(){Some(span(&pack["primer"],pcm.len())?)}else{None};
+  if let Some((l,r))=primer{
+   if r-l!=16*HOP{return Err("primer length".into());}
+   signal.extend_from_slice(&pcm[l..r]);target.resize((r-l)/HOP,1.0);other.resize((r-l)/HOP,0.0);guard(&mut signal,&mut target,&mut other);
+  }
+  let mut previous=0;
+  for p in pack["pieces"].as_array().ok_or("pieces")?{
+   let(l,r)=span(&p["window"],pcm.len())?;
+   if l<previous||primer.is_some_and(|(x,y)|y>l&&x<r){return Err("overlapping source".into());}previous=r;
+   let mut cores=Vec::new();for c in p["cores"].as_array().ok_or("cores")?{let(x,y)=span(c,pcm.len())?;if x<l||y>r{return Err("invalid core".into());}cores.push((x,y));}
+   if cores.is_empty(){return Err("empty core".into());}
+   if !pieces.is_empty(){guard(&mut signal,&mut target,&mut other);}
+   let offset=signal.len();signal.extend_from_slice(&pcm[l..r]);signal.resize(signal.len().div_ceil(HOP)*HOP,0.0);
+   let (t,b)=masks(&turns,speaker,l,r,mode=="soft-primed");target.extend(t);other.extend(b);
+   pieces.push(Piece{offset,l,r,cores});
+  }
+  if pieces.is_empty()||signal.len()>reserve||signal.len()>MAX_PACK||target.len()*HOP!=signal.len()||target.len()!=other.len(){return Err("pack invariant".into());}
+  decoded+=signal.len();
+  model.set_speaker_targets(Some((target,other)));
+  let out=model.transcribe_samples(signal,SR as u32,1,Some(TimestampMode::Words))?;
+  for w in out.tokens{
+   if let Some((x,y))=map_word(w.start as f64*SR as f64,w.end as f64*SR as f64,&pieces){words.push(json!({"text":w.text,"start":x,"end":y,"speaker":speaker}));}else{rejected+=1;}
+  }
+ }
+ fs::write(&a[4],serde_json::to_vec(&json!({"words":words,"seconds":start.elapsed().as_secs_f64(),"loaded":loaded,"decodedSeconds":decoded as f64/SR as f64,"discarded":rejected}))?)?;Ok(())
+}
+#[cfg(test)]
+mod tests{
+ use super::*;
+ #[test]fn no_cross_boundary_or_padding(){
+  let p=vec![Piece{offset:1280,l:16000,r:17600,cores:vec![(16400,17500)]},Piece{offset:10240,l:32000,r:33280,cores:vec![(32000,33280)]}];
+  assert_eq!(map_word(1680.0,2480.0,&p),Some((1.025,1.075)));
+  assert!(map_word(0.0,1200.0,&p).is_none());assert!(map_word(2700.0,3000.0,&p).is_none());assert!(map_word(10000.0,10800.0,&p).is_none());
+ }
+ #[test]fn target_clock(){let(t,b)=masks(&[(0,1280,0),(640,2560,1)],0,0,2560,false);assert_eq!(t,vec![1.0,0.0]);assert_eq!(b,vec![1.0,1.0]);}
+}
