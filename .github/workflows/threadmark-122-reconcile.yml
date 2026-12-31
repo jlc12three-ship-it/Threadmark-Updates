@@ -1,7 +1,7 @@
 name: Threadmark 12.2 native batch and independent timing reconciliation
 on:
   push:
-    branches: [verify/threadmark-122-reconcile]
+    branches: [verify/threadmark-122-reconcile-fix]
 permissions:
   contents: read
 jobs:
@@ -45,8 +45,9 @@ jobs:
       - name: Test lexical conservation
         working-directory: baseline/App
         run: |
-          $env:PYTHONPATH="../../engine120;../../engine121"
+          $env:PYTHONPATH="../../engine114;../../engine118;../../engine119;../../engine120;../../engine121;../../prior/speech;engine;."
           runtime/python.exe -B -X utf8 -u ../../engine122/time_consensus.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Paired native word and speaker results
         working-directory: baseline/App
         run: runtime/python.exe -B -X utf8 -u ../../engine122/reconcile_trial.py

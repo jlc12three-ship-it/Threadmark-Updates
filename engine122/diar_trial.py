@@ -32,7 +32,12 @@ def ami_activity(meeting,start,length,temp):
         raw=p.read_bytes();hashes[ch]=hashlib.sha256(raw).hexdigest()
         for n in ET.fromstring(raw).iter():
             if n.tag.rsplit("}",1)[-1]!="segment":continue
-            a=float(n.get("starttime"));b=float(n.get("endtime"))
+            # AMI segment annotation uses transcriber_start/transcriber_end in
+            # some releases. Missing or malformed time is a fixture failure,
+            # never silently remove an unscored human annotation.
+            t0=n.get("transcriber_start",n.get("starttime"));t1=n.get("transcriber_end",n.get("endtime"))
+            if t0 is None or t1 is None:raise ValueError("untimed human segment; attribute names "+str(sorted(n.attrib)))
+            a=float(t0);b=float(t1)
             if b>a and b>start and a<start+length:
                 rows.append((max(0.,a-start),min(length,b-start),ch))
     if len({x[2] for x in rows})<2:raise ValueError("AMI speaker segments lack multiple voices")

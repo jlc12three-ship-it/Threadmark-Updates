@@ -1,7 +1,7 @@
 name: Threadmark 12.2 native diarization calibration
 on:
   push:
-    branches: [verify/threadmark-122-diar]
+    branches: [verify/threadmark-122-reconcile-fix]
 permissions:
   contents: read
 jobs:

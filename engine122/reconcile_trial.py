@@ -35,6 +35,7 @@ def candidate(batch,joint,ref):
     assert tokens(" ".join(w["text"] for w in raw["draft"]))==tokens(raw["draftText"])
     assert tokens(" ".join(w["text"] for w in raw["words"]))==tokens(" ".join(s["text"] for s in raw["utterances"]))
     assert all(0<=w["start"]<=w["end"]<=length+.5 for w in raw["words"]+raw["draft"])
+    if not raw["words"]:raise ValueError("nonempty speech returned empty conditioned transcript")
     words=sorted(raw["words"],key=lambda w:(w["start"],w["speaker"]))
     original=doc(words,raw["diarization"])
     corrected,stats=retime(words,raw["draft"],raw["diarization"])
@@ -45,7 +46,7 @@ def candidate(batch,joint,ref):
     return dict(batch=batch,jointThreads=joint,seconds=round(elapsed,3),speed=round(length/elapsed,3),
         draftSeconds=raw["draftSeconds"],diarizationDoneSeconds=raw["diarizationDoneSeconds"],nativeSeconds=raw["nativeSeconds"],
         original=before,retimed=after,originalWER=round(100*before["edits"]/before["reference"],2),retimedWER=round(100*after["edits"]/after["reference"],2),
-        nativeDigest=hashlib.sha256(json.dumps(words,sort_keys=True).encode()).hexdigest()[:20],timing=stats)
+        nativeDigest=hashlib.sha256(json.dumps(words,sort_keys=True).encode()).hexdigest()[:20],timing=stats,draftWords=len(raw["draft"]),draftFailure="empty native draft" if not raw["draft"] else None)
 ready()
 if os.environ["QA_CASE"]=="ami":
     cases=[("AMI-"+n,lambda n=n,s=s:prepare(n,DIR,s,120)) for n,s in (("ES2004a",780),("ES2011a",730),("ES2009a",1130))]
