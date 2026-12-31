@@ -1,0 +1,39 @@
+{
+  "engine/speaker_recheck.py": {
+    "before": "5c28fd20fafede00824ceea6f0efd82f40f609e5a9a45a066b0788f17130426b",
+    "after": "47fbc91932d8005c34e00eb1f1de43e683755bdda33b238f33b3d4a3d0b66fec",
+    "edits": [
+      [
+        7,
+        8,
+        "from collections import Counter, defaultdict, OrderedDict\nfrom contextlib import contextmanager\nfrom contextvars import ContextVar\n"
+      ],
+      [
+        81,
+        81,
+        "# Only the two consecutive final checks of one immutable recording may\n# reuse an exact acoustic observation. No labels, raw audio, similarity\n# scores, paths or cross-recording identity data are retained.\n_readings = ContextVar(\"final_voice_readings\", default=None)\n\n@contextmanager\ndef reuse_readings(audio):\n    from transcription_overlap import AudioBlocks\n    cache = OrderedDict()\n    counts = {\"voiceReads\": 0, \"voiceReused\": 0}\n    safe = isinstance(audio, AudioBlocks) or (isinstance(audio, np.ndarray) and not audio.flags.writeable)\n    token = _readings.set((audio, cache, counts) if safe else None)\n    try:\n        yield counts\n    finally:\n        _readings.reset(token)\n        cache.clear()\n\n"
+      ],
+      [
+        82,
+        82,
+        "    state = _readings.get()\n    if state is None or state[0] is not audio:\n        return _read_uncached(audio, a, b, engine)\n    _, cache, counts = state\n    # Keep the actual extractor with each entry, not merely its recyclable\n    # object id. Model switches can never hit another model's observation.\n    key = (id(engine), round(a*RATE), round(b*RATE))\n    item = cache.get(key)\n    if item is not None and item[0] is engine:\n        cache.move_to_end(key)\n        counts[\"voiceReused\"] += 1\n        return item[1].copy()\n    value = _read_uncached(audio, a, b, engine)\n    counts[\"voiceReads\"] += 1\n    if value is not None:\n        cache[key] = (engine, value.copy())\n        cache.move_to_end(key)\n        if len(cache) > 128:\n            cache.popitem(last=False)\n    return value\n\ndef _read_uncached(audio, a, b, engine):\n"
+      ]
+    ]
+  },
+  "engine/run.py": {
+    "before": "b4ce3b7d86a622fc8c666adce33a0c5ea832590f683f9fc9150549f60faafd96",
+    "after": "5c2b08b0a926ea8992c35693f41f82be24c784c53b9b08fa652326945e0eebd0",
+    "edits": [
+      [
+        420,
+        423,
+        "    if folder is None:\n        changes, speaker_pass, voice_reads = {}, None, {}\n    else:\n        from speaker_recheck import reuse_readings\n        with reuse_readings(audio) as voice_reads:\n            segments, changes = _check_handover(audio, segments, folder, overlaps, evidence_activity)\n            cross = {\"cross_cache\": args.models} if getattr(args, \"assist\", False) else {}\n            segments, speaker_pass = _final_speaker_pass(audio, segments, folder, overlaps, evidence_activity, **cross)\n"
+      ],
+      [
+        450,
+        451,
+        "        \"parallel\": concurrent, \"parallelCheck\": verified is not None, \"threads\": THREADS, \"reusedEncodes\": reused, \"confirmedJoins\": confirmed, **rapid_stats, **voice_reads,\n"
+      ]
+    ]
+  }
+}
