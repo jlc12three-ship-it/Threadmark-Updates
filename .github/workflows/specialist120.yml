@@ -1,0 +1,35 @@
+name: Threadmark 12.0 English specialist checkpoint evaluation
+on:
+  push:
+    branches: [verify/threadmark-120-specialist]
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [easy, hard, fresh, heldout]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - name: Download and verify released 11.9
+        shell: python
+        run: |
+          import hashlib, urllib.request, shutil, zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v11.9/Threadmark-11.9-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='823c3ee5b77fb4f9a78769a6ce812c73b769a135ba1cfb5bcbb4aff0d54f4345'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Compare released and candidate variants on the same real meeting and CPU
+        working-directory: baseline/App
+        env:
+          QA_CASE: ${{ matrix.case }}
+        run: runtime/python.exe -B -X utf8 -u ../../engine120/specialist_trial.py
