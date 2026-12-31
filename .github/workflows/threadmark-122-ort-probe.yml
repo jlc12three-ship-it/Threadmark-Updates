@@ -1,7 +1,7 @@
-name: Threadmark 12.2 unsigned integer kernel portability
+name: Threadmark 12.2 AVX2-only unsigned kernel qualification
 on:
   push:
-    branches: [verify/threadmark-122-u8-probe]
+    branches: [verify/threadmark-122-u8-avx2]
 permissions:
   contents: read
 jobs:
@@ -11,20 +11,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        replica: [1, 2]
+        replica: [1, 2, 3, 4]
     env:
       REPLICA: ${{ matrix.replica }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Check native CPU capabilities
+        id: cpu
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | Format-List
+          rustc engine122/cpucheck.rs -O -o cpucheck.exe
+          $vnni = & .\cpucheck.exe
+          Add-Content $env:GITHUB_OUTPUT "vnni=$vnni"
+          Write-Output "Native AVX512 VNNI = $vnni"
       - uses: actions/setup-python@v6
+        if: steps.cpu.outputs.vnni == 'false'
         with:
           python-version: "3.12"
       - name: Build isolated diagnostic
+        if: steps.cpu.outputs.vnni == 'false'
         working-directory: engine122/ort_probe
         run: cargo build --release
       - name: Compare fixed acoustic inputs across optimizer settings
+        if: steps.cpu.outputs.vnni == 'false'
         run: |
           python -m pip install numpy==2.3.5 scipy==1.16.3 onnx==1.20.0
           Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | Format-List
