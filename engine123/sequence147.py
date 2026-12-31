@@ -141,16 +141,25 @@ def replay():
             a=candidate_actions(base,e['turns'],views);dt=time.monotonic()-t
             y=training_labels(dict(e,base=base),a);prepared.append((run,e,k,base,a,y,dt))
     cache={}
+    joint="--joint" in sys.argv
+    if joint:
+        import speaker139 as speaker
+        cv=json.loads((ROOT/"engine123/speaker143-cv.json").read_text())
     for run,e,k,base,a,y,dt in prepared:
+        if joint and (run not in ("dilation136","multisource143") or k!="dilated"):continue
         case=e['case']
         if case not in cache:
             train=[(other['case'],acts,labels) for _,other,_,_,acts,labels,_ in prepared if other['case']!=case]
             model,_,stats=fit(train);cache[case]=(model,stats)
         model,train=cache[case];p=probabilities(model,a)
         print('SEQ147_BASE',json.dumps(dict(run=run,case=case,view=k,metrics=overlap_metrics(e['ref'],base,e['turns']),actions=len(a),oraclePositive=int(y.sum()),train=train)),flush=True)
-        for name,ad,rep in [('strict',.60,.99),('balanced',.45,.75),('recall',.30,.70),('aggressive',.22,.60)]:
+        for name,ad,rep in [('strict',.60,.99),('balanced',.45,.75),('recall',.30,.70),('aggressive',.22,.60)]+([("label-only",1.1,1.1)] if joint else []):
             tick=time.monotonic();out,s=apply(base,e['turns'],a,p,ad,rep);local=dt+time.monotonic()-tick
+            if joint:
+                tick=time.monotonic();c=cv[case];assert case not in c["trainingCases"];mdl=(np.array(c["mean"]),np.array(c["scale"]),np.array(c["coefficients"]));ac=speaker.candidates(out,e["turns"],{"native":e["views"]["native"],k:e["views"][k]});out,ss=speaker.apply(out,ac,mdl,.57,.46,.10);local+=time.monotonic()-tick;s["speaker"]=ss
             print('SEQ147_RESULT',json.dumps(dict(run=run,case=case,view=k,policy=name,metrics=overlap_metrics(e['ref'],out,e['turns']),seconds=e['baseSeconds']+e['views'][k]['seconds']+local,selectionSeconds=local,stats=s)),flush=True)
+    if joint:
+        dest=ROOT/"engine123/sequence147-cv.json";dest.write_text(json.dumps({case:dict(trainingCases=sorted({e["case"] for _,e,_,_,_,_,_ in prepared if e["case"]!=case}),mean=mdl[0].tolist(),scale=mdl[1].tolist(),coefficients=mdl[2].tolist()) for case,(mdl,_) in cache.items()},separators=(",",":")))
 
 if __name__=='__main__':
     test()

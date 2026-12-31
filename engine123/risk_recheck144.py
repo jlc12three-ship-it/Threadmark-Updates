@@ -21,10 +21,11 @@ from overlap_metrics124 import overlap_metrics
 from evidence124 import make,emit
 
 class Worker:
-    def __init__(self,fmt,root):
+    def __init__(self,fmt,root,exe_name="packed_worker144"):
         self.folder=Path(root).resolve();self.index=0;self.q=queue.Queue();self.proc=None;self.err=None
         tick=time.monotonic()
-        exe=ROOT/'engine123/hybrid/target/release/packed_worker144.exe'
+        if exe_name not in ('packed_worker144','packed_worker150'):raise ValueError('unknown research worker')
+        exe=ROOT/'engine123/hybrid/target/release'/(exe_name+'.exe')
         model=APP/'models/ultra121'/('ultra-u8' if fmt=='unsigned' else 'ultra-int8')
         try:
             self.err=(self.folder/'worker-error.log').open('wb')
