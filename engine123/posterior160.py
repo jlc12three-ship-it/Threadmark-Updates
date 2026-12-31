@@ -11,10 +11,8 @@ import numpy as np
 import packed_target_plan as packing
 import adaptive_dilation148 as dil
 from posterior158 import prepare as mask_prepare,checked
-from vox_trial import native_pipeline,SR
-from rawpair124 import fused
+SR=packing.SR
 from local_overlap_fusion import local_merge
-from risk_recheck144 import Worker
 from overlap_metrics124 import overlap_metrics
 from learned_ranker132 import fit
 import sequence147 as seq
@@ -48,6 +46,9 @@ def test():
 def score(e,route,kind,out,seconds,detail):
     print('POSTERIOR160_RESULT',json.dumps(dict(case=e['case'],variant=route+'-'+kind,metrics=overlap_metrics(e['ref'],out,e['turns']),seconds=seconds,speed=e['duration']/seconds,details=detail)),flush=True)
 def trial(name,fmt,audio,ref,cv,scv):
+    from vox_trial import native_pipeline
+    from rawpair124 import fused
+    from risk_recheck144 import Worker
     duration=len(audio)/SR;entries=[]
     with tempfile.TemporaryDirectory() as d:
         folder=Path(d);tick=time.monotonic();prior=os.environ.get('TM_RAW_ACTIVITY');os.environ['TM_RAW_ACTIVITY']='1'

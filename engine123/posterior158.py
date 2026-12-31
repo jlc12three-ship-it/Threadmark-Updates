@@ -9,10 +9,8 @@ ROOT=Path(__file__).resolve().parents[1];APP=Path.cwd();sys.path[:0]=[str(ROOT/p
 import numpy as np
 import packed_target_plan as packing
 import adaptive_dilation148 as dil
-from vox_trial import native_pipeline,SR
-from rawpair124 import fused
+SR=packing.SR
 from local_overlap_fusion import local_merge
-from risk_recheck144 import Worker
 from overlap_metrics124 import overlap_metrics
 import sequence147 as seq
 import speaker139 as sp
@@ -60,6 +58,9 @@ def test():
     print('POSTERIOR158_TESTS_PASS',flush=True)
 def mdl(c):return tuple(np.asarray(c[k]) for k in ('mean','scale','coefficients'))
 def trial(name,fmt,audio,ref,cv,scv):
+    from vox_trial import native_pipeline
+    from rawpair124 import fused
+    from risk_recheck144 import Worker
     duration=len(audio)/SR;res=[]
     with tempfile.TemporaryDirectory() as d:
         folder=Path(d);tick=time.monotonic()
