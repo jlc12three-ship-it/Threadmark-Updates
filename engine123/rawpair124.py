@@ -102,7 +102,7 @@ def refine(obj,model,audio,turns,draft,raw_probs=None):
             # Existing voice must be active and independently well supported.
             primary=np.max(np.where(m,x,-1.),axis=0)
             spare=np.max(np.where(m|np.eye(len(labels),dtype=bool)[i,:,None],-1.,other),axis=0)
-            possible=existing&~m[i]&(primary>=.42)&(x[i]>=.24)&(x[i]-spare>=.08)
+            possible=existing&~m[i]&(repaired.sum(axis=0)<2)&(primary>=.42)&(x[i]>=.24)&(x[i]-spare>=.08)
             for a,b in intervals(possible):
                 if b-a<4:continue
                 repaired[i,a:b]=True;weak_added[a:b]=True

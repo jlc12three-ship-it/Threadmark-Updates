@@ -37,7 +37,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  let plan:serde_json::Value=serde_json::from_slice(&fs::read(&a[3])?)?;
  let mut turns=Vec::new();
  for q in plan["turns"].as_array().ok_or("missing turns")?{
-  let (l,r)=span(q,pcm.len())?;let s=q[2].as_u64().ok_or("speaker")?as usize;if s>=4{return Err("invalid voice index".into());}
+  let (l,r)=span(q,pcm.len())?;let s=q[2].as_u64().ok_or("speaker")?as usize;if s>=8{return Err("invalid voice index".into());}
   turns.push((l,r,s));
  }
  let jobs=plan["jobs"].as_array().ok_or("missing jobs")?;
@@ -77,5 +77,5 @@ mod tests{
    let (t,b)=masks(&turns,0,0,2560,1280,false);
    assert_eq!(t.len(),8);assert_eq!(t[0],1.);assert_eq!(b[0],0.);assert_eq!(t[5],0.);assert_eq!(t[6],1.);assert_eq!(b[6],1.);assert_eq!(t[7],0.);
  }
- #[test]fn soft_fraction(){let (t,b)=masks(&[(320,800,0)],0,0,1280,0,true);assert!(t[0]>.4&&t[0]<.6);assert_eq!(b[0],0.);}
+ #[test]fn soft_fraction(){let (t,b)=masks(&[(320,800,0)],0,0,1280,0,true);assert!(t[0]>0.4&&t[0]<0.6);assert_eq!(b[0],0.);}
 }
