@@ -74,8 +74,8 @@ def pack_rows(rows,length):
     return packs
 
 
-def plan(audio,turns,base,budget=.32,context="local"):
-    if context not in ("local","utterance"):raise ValueError("unknown context policy")
+def plan(audio,turns,base,budget=.32,context="local",uncertainty=None):
+    if context not in ("local","utterance","compact-risk"):raise ValueError("unknown context policy")
     length=len(audio);labels=sorted({q["speaker"] for q in turns})
     if len(labels)<2:return dict(turns=[],packs=[]),dict(proposals=0,packs=0,reservedSeconds=0.)
     m=raster(turns,length,labels);count=m.sum(axis=0);n=m.shape[1]
@@ -86,6 +86,12 @@ def plan(audio,turns,base,budget=.32,context="local"):
         s=w.get("speaker")
         if s in labels:observed[labels.index(s),a:b]=True
         elif s is None:unclear[a:b]=True
+    uncertain_target=np.zeros_like(m)
+    for w in uncertainty or []:
+        s=w.get('speaker')
+        if s in labels:
+            a=max(0,int(w['start']*SR/FRAME));b=min(n,int(np.ceil(w['end']*SR/FRAME)))
+            uncertain_target[labels.index(s),a:b]=True
     proposals=[]
     for i,who in enumerate(labels):
         active=m[i]&(count>=2)
@@ -96,10 +102,14 @@ def plan(audio,turns,base,budget=.32,context="local"):
             while a<b:
                 z=min(b,a+105)
                 raw=active[a:z];gap=missing[a:z]
-                need=int(gap.sum());ov=int(raw.sum())
-                if ov>=4 and need>=3:
+                need=int(gap.sum());ov=int(raw.sum());unc=int((raw&uncertain_target[i,a:z]).sum())
+                if ov>=4 and (need>=3 or unc>=4):
                     cl=max(0,a*FRAME-int(.06*SR));cr=min(length,z*FRAME+int(.06*SR))
-                    l=max(0,cl-int(.62*SR));r=min(length,cr+int(.62*SR))
+                    margin=.62
+                    if context=='compact-risk':
+                        duration=(cr-cl)/SR
+                        margin=.68 if duration<=.36 else .48 if duration<=.80 else .32
+                    l=max(0,cl-int(margin*SR));r=min(length,cr+int(margin*SR))
                     if context=="utterance":
                         # Extend only through observed contiguous target activity.
                         aa=a;bb=z;limit=int(2.2*SR/FRAME)
@@ -107,7 +117,7 @@ def plan(audio,turns,base,budget=.32,context="local"):
                         while bb<min(n,z+limit) and m[i,bb]:bb+=1
                         l=max(0,min(l,aa*FRAME-int(.24*SR)))
                         r=min(length,max(r,bb*FRAME+int(.24*SR)))
-                    risk=(need+.25*int((raw&unclear[a:z]).sum())+.08*ov)*FRAME/SR
+                    risk=(need+.25*int((raw&unclear[a:z]).sum())+.08*ov+.55*unc)*FRAME/SR
                     # Prefer genuine uncovered target activity, but ensure
                     # a brief isolated interruption is not drowned by long
                     # dominant turns in the priority order.
