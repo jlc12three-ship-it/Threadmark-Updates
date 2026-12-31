@@ -1,0 +1,17 @@
+name: Threadmark 12.4 overlap qualification reducer tests
+on:
+  push:
+    branches: [research/threadmark-12.4-overlap-checkpoint]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -u engine123/overlap124_gate.py
