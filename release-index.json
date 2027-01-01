@@ -45,9 +45,9 @@
     },
     {
       "base": "11.4",
-      "version": "11.5",
-      "size": 528313,
-      "sha256": "edae4fd52cc4434cae9692004d69eebab052195173f6bac25750636ab102e0a5"
+      "version": "12.0",
+      "size": 539824,
+      "sha256": "0b8295f02c0bd440573ca9ac5f941c52520cf1f94180c174547d93b42ddc1485"
     },
     {
       "base": "11.5",
