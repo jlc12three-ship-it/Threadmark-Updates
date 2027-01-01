@@ -1,0 +1,94 @@
+name: Threadmark 12.1 experimental overlap desktop candidate
+on:
+  push:
+    branches: [verify/threadmark-12.1-preview]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b4ace7e5d95cf935b87765ea503f34baeea2786
+          path: prior
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Winds-AI/transcribe.cpp
+          ref: 847fe61398877c818ab735a021609b318e76c968
+          persist-credentials: false
+          path: pand-upstream
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 24d58407bd1aed587568330c98f00cc353f34506
+          path: channel
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build pinned local joint speaker adapter
+        run: |
+          python -u engine123/patch_select173.py pand-upstream
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $adapter = (Join-Path $env:GITHUB_WORKSPACE 'engine123/pandemonium/adapter.cmake').Replace('\','/')
+          Add-Content -Path pand-upstream/CMakeLists.txt -Value ('include("' + $adapter + '")')
+          cmake -S pand-upstream -B engine123/pand-build -G "Visual Studio 17 2022" -A x64 -DTRANSCRIBE_BUILD_TESTS=OFF -DTRANSCRIBE_BUILD_EXAMPLES=OFF -DTRANSCRIBE_BUILD_TOOLS=OFF -DTRANSCRIBE_BUILD_SHARED=OFF -DTRANSCRIBE_INSTALL=OFF -DTRANSCRIBE_METAL=OFF -DTRANSCRIBE_VULKAN=OFF -DTRANSCRIBE_CUDA=OFF
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build engine123/pand-build --config Release --target pand_probe --parallel 4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path 'engine123/pand-build/bin/Release/pand_probe.exe')) { throw 'Native adapter not built' }
+      - name: Build isolated batch research executable
+        working-directory: engine123/hybrid
+        run: |
+          cargo fetch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u ../patch_shared166.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --bin packed_worker158 --bin shared_native166 --bin warm_native211
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --release --bin threadmark-hybrid-risk-lab --bin packed_worker158 --bin shared_native166 --bin warm_native211 --bin voice_reads
+      - name: Download and verify released 12.0
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v12.0/Threadmark-12.0-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='9f692aa87bf923419f155828c2adc5d75d2c3eab4c793dba6abd1ae26f02afb6'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+          __import__('os').remove('setup.exe')
+      - name: Build optional native component and exact inventory
+        run: |
+          rustc engine122/cpucheck.rs -O -o cpucheck.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -u engine221/desktop/assemble.py
+      - name: Build setup and exact small signed-channel delta candidate
+        run: python -B -X utf8 -u engine221/desktop/build121.py
+      - name: Desktop safety and archive validation
+        run: python -B -X utf8 -u engine221/desktop/test_preview.py recovered
+      - name: Confirm Windows cancellation kills native descendants
+        run: python -B -u engine221/desktop/test_windows_job.py
+      - name: Actual Windows recording queue with preview and fallback
+        working-directory: recovered
+        run: runtime/python.exe -B -X utf8 -u ../engine221/desktop/queue121.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Threadmark-12.1-tested-candidate
+          path: |
+            out/Threadmark-12.1-Setup.exe
+            out/Threadmark-12.1-Setup.exe.sha256
+            out/Threadmark-12.1-Update-from-12.0.zip
+            out/Threadmark-22.1-Overlap-Component.zip
+            out/preview_component.json
+            out/delta.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 4
