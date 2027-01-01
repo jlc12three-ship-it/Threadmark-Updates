@@ -76,9 +76,9 @@ def render(payload, duration, collect):
     if not segments:raise ValueError('No preview transcript')
     return dict(duration=round(duration,3),segments=segments,evidence=dict(
         backend=RELEASE,speech=speech,overlaps=overlaps,
-        experimentalEngine=dict(version='22.1',mode='staggered',confidenceCalibrated=False,
+        experimentalEngine=dict(name='Chorus',version='22.1',mode='staggered',confidenceCalibrated=False,
                                 warmAcrossRecordings=False)),
-        notes='Experimental English overlap engine. Speaker labels and wording during simultaneous speech need review. Confidence scores are not yet calibrated.')
+        notes='Chorus English preview. Speaker labels and wording during simultaneous speech need review. Confidence scores are not yet calibrated.')
 
 
 def try_preview(args,audio,progress,collect,device_notice,pack=None):
@@ -92,7 +92,7 @@ def try_preview(args,audio,progress,collect,device_notice,pack=None):
         worker=pack/'preview_worker.py'
         if not worker.is_file():return None,'preview component unavailable'
         device_notice('cpu')
-        progress(2,'Preparing experimental English engine')
+        progress(2,'Preparing Chorus English preview')
         # User audio is passed as bounded 16kHz PCM, never as a URL. Outputs
         # are disposable and are not published until fully validated.
         with tempfile.TemporaryDirectory(prefix='threadmark-overlap-') as temporary:

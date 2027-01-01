@@ -16,7 +16,7 @@ def apply(app):
     change(app,'workspace.py','"large-v3", "rapid", *COMPACT_MODELS','"large-v3", "rapid", "overlap-221", *COMPACT_MODELS')
     change(app,'workspace.py','    for path in sorted([engine / "models.json", engine / "assets/silero_vad_v5.onnx", *scripts]):','    if item["model"] == "overlap-221": scripts.append(engine / "preview_component.json")\n    for path in sorted([engine / "models.json", engine / "assets/silero_vad_v5.onnx", *scripts]):')
     change(app,'workspace.py','            language = validate(item.get("language","en"), model)','            if model == "overlap-221": model = "rapid"  # established local recheck route\n            language = validate(item.get("language","en"), model)')
-    change(app,'engine/speech_language.py','    if language in RAPID_UNQUALIFIED','    if model == "overlap-221" and language != "en":\n        raise ValueError("The experimental overlap engine is English-only.")\n    if language in RAPID_UNQUALIFIED')
+    change(app,'engine/speech_language.py','    if language in RAPID_UNQUALIFIED','    if model == "overlap-221" and language != "en":\n        raise ValueError("Chorus is English-only.")\n    if language in RAPID_UNQUALIFIED')
     change(app,'engine/run.py','"large-v3-int8", "rapid"])','"large-v3-int8", "rapid", "overlap-221"])')
     change(app,'engine/run.py','def process(args):\n    if args.speakers == "stereo":','''def process(args):
     if args.model == "overlap-221":
@@ -34,19 +34,19 @@ def apply(app):
                     return result
         # No partially recognised text is published. Explicitly identify the
         # fallback in saved evidence and run the original path unchanged.
-        progress(1, "Experimental overlap unavailable · using Rapid")
+        progress(1, "Chorus unavailable · using Rapid")
         args.model = "rapid"
         os.environ["THREADMARK_MODEL_ID"] = "rapid"
         result = process(args)
-        result["evidence"]["experimentalEngine"] = {"version":"22.1", "fallback":True, "reason":reason}
-        result["notes"] = (result.get("notes", "") + "\\nExperimental overlap mode was unavailable; this transcript used the established Rapid engine.").strip()
+        result["evidence"]["experimentalEngine"] = {"name":"Chorus", "version":"22.1", "fallback":True, "reason":reason}
+        result["notes"] = (result.get("notes", "") + "\\nChorus was unavailable; this transcript used the established Rapid engine.").strip()
         return result
     if args.speakers == "stereo":''')
     change(app,'web/app.js','function supportsSpeech(id, language) {','function supportsSpeech(id, language) {\n  if (id === "overlap-221") return !language || language === "en";')
-    change(app,'web/app.js','rapid: "Rapid · CPU (Experimental)",','rapid: "Rapid · CPU (Experimental)", "overlap-221": "Overlap 22.1 · English preview",')
+    change(app,'web/app.js','rapid: "Rapid · CPU (Experimental)",','rapid: "Rapid · CPU (Experimental)", "overlap-221": "Chorus · English preview",')
     change(app,'web/app.js','      if (recogniser.value === "rapid") {','''      if (recogniser.value === "overlap-221") {
         hint.hidden = false;
-        hint.textContent = "Experimental English overlap engine. Choose automatic speakers and Efficient; supported recordings are 15 seconds–3 minutes. First use downloads several GB and prepares models locally (10 GB free required). Existing Rapid is the fallback; audio never leaves this device.";
+        hint.textContent = "Chorus is an experimental English overlap engine. Choose automatic speakers and Efficient; supported recordings are 15 seconds–3 minutes. First use downloads several GB and prepares models locally (10 GB free required). Existing Rapid is the fallback; audio never leaves this device.";
         detail.hidden = false;
         advice.hidden = false;
         advice.textContent = "Not yet independently quality-qualified. Review simultaneous speech and do not use for critical transcripts.";

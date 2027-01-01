@@ -26,6 +26,7 @@ def run(app):
     p=dict(engine='22.1-preview',turns=turns,words=[dict(text='first',start=1.,end=1.5,speaker=1),dict(text='yes',start=2.1,end=2.5,speaker=2),dict(text='second',start=2.2,end=2.8,speaker=1)])
     out=render(p,6.,collect);doc=validate_project(out)
     assert len(doc['segments'])==3 and {x['speaker'] for x in doc['segments']}=={'Speaker 1','Speaker 2'}
+    assert out['evidence']['experimentalEngine']['name']=='Chorus'
     assert out['evidence']['overlaps']==[[2.,4.]] and out['evidence']['experimentalEngine']['confidenceCalibrated'] is False
     for key,value in [('start',float('nan')),('end',60.),('speaker','1'),('text','\nraw')]:
         b=copy.deepcopy(p);b['words'][0][key]=value;fails(lambda:render(b,6.,collect))

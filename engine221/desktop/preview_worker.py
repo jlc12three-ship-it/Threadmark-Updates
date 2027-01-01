@@ -111,7 +111,7 @@ def recognise(cache,pcm,out):
     calibration=json.loads((PACK/'frozen-calibration.json').read_text())
     from draft_reads211 import DraftQueue
     from preview_route import recognise_staggered
-    notice('recognise',24,'Experimental overlap engine · recognising speech and voices')
+    notice('recognise',24,'Chorus · recognising speech and voices')
     with tempfile.TemporaryDirectory(dir=pcm.parent) as tmp:
         folder=Path(tmp);q=DraftQueue(fmt,folder,True)
         try:
