@@ -127,9 +127,11 @@ def build():
     product, old = baseline()
     shutil.copytree(ORIGINAL, APP)
     apply(APP)
-    subprocess.run([APP/"runtime/python.exe","-B","-X","utf8","-u", ROOT/"startup120/provision_defaults.py", APP],cwd=APP,check=True,timeout=2400)
+    ffmpeg = next((APP / "runtime/site/imageio_ffmpeg/binaries").glob("ffmpeg*.exe"))
+    subprocess.run([APP/"runtime/python.exe","-B","-X","utf8","-u", ROOT/"startup120/test_media_preparation.py", APP],cwd=APP,check=True,timeout=120,env=dict(os.environ,FFMPEG=str(ffmpeg)))
     subprocess.run([APP/"runtime/python.exe","-B","-X","utf8","-u", ROOT/"startup120/test_startup.py", APP],cwd=APP,check=True,timeout=60)
     subprocess.run([APP/"runtime/python.exe","-B","-X","utf8","-u", ROOT/"startup120/bench_launch.py", ORIGINAL, APP],cwd=APP,check=True,timeout=300)
+    subprocess.run([APP/"runtime/python.exe","-B","-X","utf8","-u", ROOT/"startup120/provision_defaults.py", APP],cwd=APP,check=True,timeout=2400)
     import verify
     import gui_verify
     from build import sha, EXE

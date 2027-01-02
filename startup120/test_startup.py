@@ -12,7 +12,8 @@ print('PASS automatic model routes for every supported language')
 import gate
 from desktop_updates import Updates
 with tempfile.TemporaryDirectory() as tmp:
- manager=Updates(Path(tmp),app)
+ manager=Updates(Path(tmp).resolve(),app)
+ assert manager.usable,manager.error
  os.environ.pop('ODDWORKS_ACTION',None)
  with patch.object(gate,'remote',side_effect=AssertionError('ordinary launch blocked on network')):
   t=time.perf_counter();assert gate.before(manager)=='12.0.1';print('PASS disconnected launch path',round((time.perf_counter()-t)*1000,2),'ms (gate only)')
@@ -28,3 +29,6 @@ with tempfile.TemporaryDirectory() as tmp:
   with patch.object(manager,'download',side_effect=lambda target: staged.set() if target=='12.1' else None):
    manager.check(startup=True);assert staged.wait(4)
  print('PASS background staging without blocking app launch')
+ # Windows keeps log files exclusively open until the handler is closed.
+ for handler in list(gate.LOG.handlers):
+  gate.LOG.removeHandler(handler);handler.close()

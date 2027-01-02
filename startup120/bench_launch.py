@@ -3,8 +3,8 @@ import os, subprocess, sys, tempfile, time, urllib.request, json, statistics
 from pathlib import Path
 def one(app):
  with tempfile.TemporaryDirectory() as t:
-  data=Path(t)
-  env=dict(os.environ,THREADMARK_HOME=t,ODDWORKS_ACTION='auto',HF_HUB_OFFLINE='1')
+  data=Path(t).resolve()
+  env=dict(os.environ,THREADMARK_HOME=str(data),ODDWORKS_ACTION='auto',HF_HUB_OFFLINE='1')
   for key in ('THREADMARK_MANAGED_ROOT','THREADMARK_MANAGED_DATA','THREADMARK_LAUNCH_ROOT','ODDWORKS_UI'):
    env.pop(key,None)
   code="import gate,time,runpy,sys; gate.remote=lambda *a,**k:time.sleep(3); sys.argv=['server.py','--no-open']; runpy.run_path('server.py',run_name='__main__')"
