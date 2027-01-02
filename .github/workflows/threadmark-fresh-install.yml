@@ -1,0 +1,88 @@
+name: Threadmark fresh installation qualification
+on:
+  push:
+    branches: [verify/threadmark-fresh-install]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'jlc12three-ship-it/Threadmark-Updates'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - name: Compile fresh setup and qualification checks
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          New-Item -ItemType Directory -Path dist,checks | Out-Null
+          $core=Get-Content toolbox/infrastructure/SetupCore.cs -Raw
+          if (!$core.Contains('DisplayVersion = "11.0.1"')) { throw 'Unexpected installer SDK source' }
+          $core.Replace('DisplayVersion = "11.0.1"','DisplayVersion = "12.0"') | Set-Content checks/SetupCore.cs -Encoding UTF8
+          $refs=@('/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll','/r:Microsoft.CSharp.dll')
+          & $csc /nologo /optimize+ /codepage:65001 /target:winexe /platform:x64 /main:ThreadmarkFresh.Program /out:dist/Threadmark-Fresh-Setup.exe @refs startup120/fresh/FreshSetup.cs checks/SetupCore.cs
+          if ($LASTEXITCODE) { throw 'GUI compilation failed' }
+          & $csc /nologo /optimize+ /codepage:65001 /target:exe /platform:x64 /main:Checks /out:checks/Checks.exe @refs startup120/fresh/FreshSetup.cs startup120/fresh/Checks.cs checks/SetupCore.cs
+          if ($LASTEXITCODE) { throw 'Checks compilation failed' }
+      - name: Download and check the exact existing public installer
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v12.0/Threadmark-12.0-Setup.exe',timeout=180) as r,open('checks/setup.exe','wb') as f: shutil.copyfileobj(r,f)
+          with open('checks/setup.exe','rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()=='9f692aa87bf923419f155828c2adc5d75d2c3eab4c793dba6abd1ae26f02afb6'
+      - name: Verify locked workspace isolation, automatic resume, actual install and local launch
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          & checks/Checks.exe checks/setup.exe dist/Threadmark-Fresh-Setup.exe
+          if ($LASTEXITCODE) {throw 'Fresh install checks failed'}
+          $window=Start-Process (Resolve-Path dist/Threadmark-Fresh-Setup.exe) -PassThru
+          try {
+            for ($i=0;$i -lt 40 -and !$window.HasExited;$i++) {
+              $window.Refresh()
+              if ($window.MainWindowHandle -ne [IntPtr]::Zero) {break}
+              Start-Sleep -Milliseconds 250
+            }
+            if ($window.HasExited -or $window.MainWindowHandle -eq [IntPtr]::Zero) {throw 'Fresh setup GUI did not open'}
+            if (!$window.CloseMainWindow() -or !$window.WaitForExit(5000)) {throw 'Fresh setup GUI did not close'}
+          } finally {
+            if (!$window.HasExited) {$window.Kill();$window.WaitForExit()}
+          }
+          (Get-FileHash dist/Threadmark-Fresh-Setup.exe -Algorithm SHA256).Hash.ToLower()+'  Threadmark-Fresh-Setup.exe' | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Threadmark-Fresh-Setup
+          path: dist/
+          if-no-files-found: error
+          retention-days: 4
+  publish:
+    needs: qualify
+    if: github.repository == 'jlc12three-ship-it/Threadmark-Updates'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Threadmark-Fresh-Setup
+          path: dist
+      - name: Publish tested one-time fresh installation tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create threadmark-fresh-setup-1.0.0 Threadmark-Fresh-Setup.exe SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Threadmark 12.0 Fresh Setup" --notes "One-time clean installation when the former workspace is locked. Creates a separate empty workspace, leaves the old folder unchanged, reinstalls the pinned official 12.0 release at its registered path and can resume once after restart. No Astropatch changes or stable channel changes."
+          mkdir -p ../verified
+          gh release download threadmark-fresh-setup-1.0.0 -R "$GITHUB_REPOSITORY" --dir ../verified
+          cd ../verified
+          sha256sum -c SHA256SUMS.txt
