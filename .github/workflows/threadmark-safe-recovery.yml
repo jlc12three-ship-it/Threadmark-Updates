@@ -21,11 +21,15 @@ jobs:
           if (!(Test-Path $csc)) { throw 'Missing .NET Framework compiler' }
           New-Item -ItemType Directory -Path dist,checks | Out-Null
           $refs=@('/r:System.Windows.Forms.dll','/r:System.Drawing.dll')
-          & $csc /nologo /optimize+ /target:winexe /platform:x64 /main:ThreadmarkRecovery.Program /out:dist/Threadmark-Recovery.exe @refs startup120/rescue/Recovery.cs
+          $source=(Resolve-Path 'startup120\rescue\Recovery.cs').Path
+          $tests=(Resolve-Path 'startup120\rescue\Tests.cs').Path
+          $gui=Join-Path (Resolve-Path dist).Path 'Threadmark-Recovery.exe'
+          $check=Join-Path (Resolve-Path checks).Path 'RecoveryChecks.exe'
+          & $csc /nologo /optimize+ /target:winexe /platform:x64 /main:ThreadmarkRecovery.Program "/out:$gui" @refs $source
           if ($LASTEXITCODE) {throw 'GUI build failed'}
-          & $csc /nologo /optimize+ /target:exe /platform:x64 /main:Tests /out:checks/RecoveryChecks.exe @refs startup120/rescue/Recovery.cs startup120/rescue/Tests.cs
+          & $csc /nologo /optimize+ /target:exe /platform:x64 /main:Tests "/out:$check" @refs $source $tests
           if ($LASTEXITCODE) {throw 'Test build failed'}
-          & checks/RecoveryChecks.exe
+          & $check
           if ($LASTEXITCODE) {throw 'Recovery fixture failed'}
           (Get-FileHash dist/Threadmark-Recovery.exe -Algorithm SHA256).Hash.ToLower()+'  Threadmark-Recovery.exe' | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
