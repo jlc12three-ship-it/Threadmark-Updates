@@ -50,6 +50,7 @@ if shutil.which(FFMPEG) or Path(FFMPEG).is_file():
 else:print("SKIP real FFmpeg: not present on this local test host",flush=True)
 # An already-imported source survives process stop/restart and remains queued.
 from unittest.mock import patch
+from contextlib import closing
 import workspace
 with tempfile.TemporaryDirectory() as t:
     root=Path(t).resolve()
@@ -63,7 +64,7 @@ with tempfile.TemporaryDirectory() as t:
             lib.update(key,stage='Preparing audio',status='working',progress=1)
             # Simulate a crash with an unpaused queue without letting the
             # fixture worker race the database: no notification is sent.
-            with lib.db() as db:db.execute("INSERT OR REPLACE INTO preferences VALUES('queue-paused','0')")
+            with closing(lib.db()) as db, db:db.execute("INSERT OR REPLACE INTO preferences VALUES('queue-paused','0')")
         finally:
             lib.stop();lib.worker.join(10)
         lib=workspace.Library()
