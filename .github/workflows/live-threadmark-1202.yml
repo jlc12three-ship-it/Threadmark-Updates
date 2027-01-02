@@ -1,0 +1,49 @@
+name: Verify live signed Threadmark 12.0.2 and publish release
+on:
+  push:
+    branches: [verify/threadmark-1202-media-cancel]
+    paths:
+      - .github/workflows/live-threadmark-1202.yml
+      - qualification1202/live.py
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Verify and unpack original signed-channel 12.0 installer
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          from pathlib import Path
+          url="https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v12.0/Threadmark-12.0-Setup.exe"
+          with urllib.request.urlopen(url,timeout=120) as r,open("base.exe","wb") as f:shutil.copyfileobj(r,f)
+          with open("base.exe","rb") as f:assert hashlib.file_digest(f,"sha256").hexdigest()=="9f692aa87bf923419f155828c2adc5d75d2c3eab4c793dba6abd1ae26f02afb6"
+          with zipfile.ZipFile("base.exe") as z:z.extractall("baseline")
+          Path("base.exe").unlink()
+      - name: Real public signature, existing supervisor, two updates and restart
+        run: python -B -X utf8 -u qualification1202/live.py
+  release:
+    needs: live
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish verified signed incremental build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          name=Threadmark-12.0.2-Update-from-12.0.1.zip
+          gh api "repos/$GITHUB_REPOSITORY/contents/$name?ref=main" --jq .content | base64 -d > "$name"
+          echo "32f2b42bc8dd284866334a624f3d3453e3f5d02205ff3f3e3f04abae6d80127a  $name" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release create v12.0.2 "$name" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target main --latest=false --title "Threadmark 12.0.2 · Media preparation and cancellation" --notes "Signed incremental update from 12.0.1. File-backed audio worker watchdog, responsive cancellation and bounded polling; original recordings retained. Windows tests used an hour-long synthetic MP4 with audio ending at 52:48. No change to Astropatch, speech models or language processing."
+          mkdir verified
+          gh release download v12.0.2 -R "$GITHUB_REPOSITORY" --dir verified
+          cd verified
+          sha256sum -c SHA256SUMS.txt
