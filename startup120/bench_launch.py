@@ -7,7 +7,7 @@ def one(app):
   env=dict(os.environ,THREADMARK_HOME=str(data),ODDWORKS_ACTION='auto',HF_HUB_OFFLINE='1')
   for key in ('THREADMARK_MANAGED_ROOT','THREADMARK_MANAGED_DATA','THREADMARK_LAUNCH_ROOT','ODDWORKS_UI'):
    env.pop(key,None)
-  code="import gate,time,runpy,sys; gate.remote=lambda *a,**k:time.sleep(3); sys.argv=['server.py','--no-open']; runpy.run_path('server.py',run_name='__main__')"
+  code="import gate,desktop_updates,time,runpy,sys; gate.remote=desktop_updates.remote=lambda *a,**k:time.sleep(3); sys.argv=['server.py','--no-open']; runpy.run_path('server.py',run_name='__main__')"
   started=time.perf_counter()
   p=subprocess.Popen([app/'runtime/python.exe','-B','-X','utf8','-c',code],cwd=app,env=env,stdout=subprocess.DEVNULL)
   try:

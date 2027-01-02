@@ -32,7 +32,7 @@ try:
 finally:timer.cancel()
 print("PASS cancellation of blocked audio output pipe",flush=True)
 p=child("print('ok')")
-with p:assert list(watched_output(p,p.stdout.readline))==[b'ok\n'] and p.returncode==0
+with p:assert [line.rstrip(b'\r\n') for line in watched_output(p,p.stdout.readline)]==[b'ok'] and p.returncode==0
 print("PASS normal worker exit",flush=True)
 if shutil.which(FFMPEG) or Path(FFMPEG).is_file():
     with tempfile.TemporaryDirectory() as td:
