@@ -112,7 +112,7 @@ def signed_notice():
         if r.returncode==0:
             print("PASS live production-signed 12.0.1 notice and exact digest",flush=True)
             return
-        print("Waiting for signed update publication",attempt+1,flush=True)
+        print("Waiting for signed update publication",attempt+1,r.stderr.decode("utf8","replace")[-1000:],flush=True)
         time.sleep(15)
     raise RuntimeError("Production signed notice unavailable")
 

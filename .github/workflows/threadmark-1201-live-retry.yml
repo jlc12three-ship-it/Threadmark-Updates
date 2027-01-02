@@ -1,0 +1,60 @@
+name: Verify live signed Threadmark 12.0.1 update after publication
+on:
+  push:
+    branches: [verify/threadmark-1201-live-retry]
+permissions:
+  actions: read
+  contents: read
+env:
+  BASE_SETUP_SHA: '9f692aa87bf923419f155828c2adc5d75d2c3eab4c793dba6abd1ae26f02afb6'
+  DELTA_SHA: 'ec2527d1c50c96fbcc96306fcdb32c570d25bfc33a11e19892baedd020aac297'
+  CANDIDATE_SHA: 'f59d2afa42caf40f5a278b78412821296be4c8f1'
+jobs:
+  live:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check public notice and signed-commit bytes independently
+        shell: python
+        run: |
+          import urllib.request,json,hashlib,base64
+          ref='a5fa24e'
+          for url in ['https://raw.githubusercontent.com/jlc12three-ship-it/Threadmark-Updates/main/from-12.0.release','https://raw.githubusercontent.com/jlc12three-ship-it/Threadmark-Updates/main/from-12.0.release?verification=1201','https://raw.githubusercontent.com/jlc12three-ship-it/Threadmark-Updates/'+ref+'/from-12.0.release']:
+              try:
+                  with urllib.request.urlopen(url,timeout=20) as r: raw=r.read();print('PUBLIC',r.status,'age',r.headers.get('age'),'bytes',len(raw), 'sha',hashlib.sha256(raw).hexdigest(),'metadata',json.loads(raw[64:]))
+              except Exception as e: print('PUBLIC diagnostic',type(e).__name__,str(e))
+      - name: Verify and unpack original 12.0
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile,os
+          url='https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v12.0/Threadmark-12.0-Setup.exe'
+          with urllib.request.urlopen(url,timeout=180) as r,open('base.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('base.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()==os.environ['BASE_SETUP_SHA']
+          with zipfile.ZipFile('base.exe') as z:z.extractall('baseline')
+      - name: Verify actual public signed update and relaunch via Astropatch command
+        run: python -B -X utf8 -u startup120/delivery/test_delivery.py --live
+  release:
+    needs: live
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Publish verified incremental release and verify exact downloaded bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 53273671136 -R "$GITHUB_REPOSITORY" -n threadmark-1201-delivery-passed -D tested
+          cd tested
+          name=Threadmark-12.0.1-Update-from-12.0.zip
+          echo "$DELTA_SHA  $name" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release create v12.0.1 "$name" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$CANDIDATE_SHA" --latest=false --title "Threadmark 12.0.1 · Startup and media reliability" --notes "Signed incremental update from Threadmark 12.0. Automatic speech model selection, interrupted queue recovery and media decoder watchdogs. Existing models reused; missing models provision automatically. Keep 12.0 as the launcher-compatible base, and update via Astropatch. No changes to Astropatch."
+          mkdir ../verified
+          gh release download v12.0.1 -R "$GITHUB_REPOSITORY" --dir ../verified
+          cd ../verified
+          sha256sum -c SHA256SUMS.txt
