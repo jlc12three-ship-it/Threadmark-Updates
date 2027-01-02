@@ -1,0 +1,51 @@
+name: Threadmark 12.0.2 media recovery qualification
+on:
+  push:
+    branches: [verify/threadmark-1202-media-cancel]
+    paths:
+      - qualification1202/candidate.py
+      - .github/workflows/qualify-threadmark-1202.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Reconstruct installed 12.0.1, test 12.0.2 with bundled runtime and synthetic hour MP4
+        run: python -B -X utf8 -u qualification1202/candidate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: threadmark-1202-qualified
+          path: |
+            Threadmark-12.0.2-Update-from-12.0.1.zip
+            tested-sha.txt
+          retention-days: 4
+          if-no-files-found: error
+  stage:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: threadmark-1202-qualified
+      - name: Stage tested patch only; do not change signed index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha256sum -c tested-sha.txt
+          python - <<'PY'
+          import base64,json,pathlib
+          p=pathlib.Path('Threadmark-12.0.2-Update-from-12.0.1.zip')
+          pathlib.Path('stage.json').write_text(json.dumps(dict(message='Stage Windows-qualified Threadmark 12.0.2 media recovery patch',branch='main',content=base64.b64encode(p.read_bytes()).decode())))
+          PY
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/Threadmark-12.0.2-Update-from-12.0.1.zip" --input stage.json --jq '.commit.sha'
+          echo "Staged tested patch, pending signed release-index approval"
+          wc -c Threadmark-12.0.2-Update-from-12.0.1.zip
+          cat tested-sha.txt
