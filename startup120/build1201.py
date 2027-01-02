@@ -81,7 +81,7 @@ def delta(table, product, old):
 
     # Installer-only model assets are not duplicated into each versioned build.
     table = {k:v for k,v in table.items() if not k.startswith("default_models/")}
-    assert set(old) <= set(table) and set(table)-set(old) == {"engine/model_policy.py"}
+    assert set(old) <= set(table) and set(table)-set(old) == {"engine/model_policy.py", "engine/media_decode.py"}
     assert all(table[k] == old[k] for k in old if k.startswith(
         ("runtime/", "models/", "analysis_models/", "engine/assets/")))
     assert table["release.py"] != old["release.py"]

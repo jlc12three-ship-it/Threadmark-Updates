@@ -71,3 +71,44 @@ with tempfile.TemporaryDirectory() as t:
             print("PASS interrupted 1% job recovers as queued without changing original audio",flush=True)
         finally:
             lib.stop();lib.worker.join(10)
+# Exercise the inference decoder itself, including stereo pipe stalls. This is
+# separate from the MP3 playback and waveform helpers above.
+sys.path.insert(0, str(app/'engine'))
+from media_decode import decode_to, decode_chunks
+from contextlib import closing
+def cmd(code):return [sys.executable,'-u','-c',code]
+with tempfile.TemporaryFile() as out:
+    t0=time.monotonic()
+    try:decode_to(cmd('import time;time.sleep(30)'),out,timeout=.6)
+    except ValueError as e:assert 'stopped making progress' in str(e)
+    else:raise AssertionError('silent decoder stall')
+    assert time.monotonic()-t0<4
+with tempfile.TemporaryFile() as out:
+    t0=time.monotonic()
+    try:decode_to(cmd("import os,time;os.write(1,b'abc');time.sleep(30)"),out,timeout=.6)
+    except ValueError as e:assert 'stopped making progress' in str(e)
+    else:raise AssertionError('partial decoder stall')
+    assert time.monotonic()-t0<4 and os.fstat(out.fileno()).st_size==3
+with tempfile.TemporaryFile() as out:
+    notes=[]
+    decode_to(cmd("import os,time\nfor _ in range(5):os.write(1,b'abcd');time.sleep(.2)"),out,notes.append,timeout=.7)
+    assert os.fstat(out.fileno()).st_size==20 and notes[-1]==20
+with closing(decode_chunks(cmd("import os,time;os.write(1,b'abcdefgh');time.sleep(30)"),8,timeout=.6)) as chunks:
+    assert next(chunks)==b'abcdefgh'
+    try:next(chunks)
+    except ValueError as e:assert 'stopped making progress' in str(e)
+    else:raise AssertionError('stereo pipe stall')
+assert b''.join(decode_chunks(cmd("import os;os.write(1,b'12345678abcdefgh')"),8,timeout=4))==b'12345678abcdefgh'
+if shutil.which(FFMPEG) or Path(FFMPEG).is_file():
+    with tempfile.TemporaryDirectory() as td:
+        source=Path(td)/'fixture.wav'
+        with wave.open(str(source),'wb') as f:
+            f.setparams((1,2,16000,0,'NONE','not compressed'))
+            f.writeframes(b''.join(struct.pack('<h',int(5000*math.sin(i*.1))) for i in range(32000)))
+        before=source.read_bytes()
+        command=[FFMPEG,'-v','error','-nostdin','-i',str(source),'-ac','1','-ar','16000','-f','f32le','-']
+        with tempfile.TemporaryFile() as out:
+            decode_to(command,out)
+            assert os.fstat(out.fileno()).st_size==32000*4
+        assert source.read_bytes()==before
+print('PASS mono/stereo inference decoder stall, ongoing progress and actual PCM',flush=True)
