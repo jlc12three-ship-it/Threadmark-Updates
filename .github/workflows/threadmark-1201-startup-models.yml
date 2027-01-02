@@ -1,0 +1,44 @@
+name: Threadmark 12.0.1 managed models and startup qualification
+on:
+  push:
+    branches: [verify/threadmark-1201-startup-models]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 658f9b1520ca528fa8dc2fedb98d9fa075c31db0
+          path: toolbox
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7dcca325b6f7ac4ee581f180d0ed7442115d1275
+          path: channel
+          persist-credentials: false
+      - name: Verify and unpack exact published 12.0
+        shell: python
+        run: |
+          import hashlib,urllib.request,shutil,zipfile
+          with urllib.request.urlopen('https://github.com/jlc12three-ship-it/Threadmark-Updates/releases/download/v12.0/Threadmark-12.0-Setup.exe',timeout=180) as r,open('setup.exe','wb') as f:shutil.copyfileobj(r,f)
+          with open('setup.exe','rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='9f692aa87bf923419f155828c2adc5d75d2c3eab4c793dba6abd1ae26f02afb6'
+          with zipfile.ZipFile('setup.exe') as z:z.extractall('baseline')
+      - name: Build managed speech setup and verify update, recovery and model startup
+        run: python -B -X utf8 -u startup120/build1201.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Threadmark-12.0.1-tested
+          path: |
+            out/Threadmark-12.0.1-Setup.exe
+            out/Threadmark-12.0.1-Setup.exe.sha256
+            out/Threadmark-12.0.1-Update-from-12.0.zip
+            out/delta.json
+          compression-level: 0
+          retention-days: 4
+          if-no-files-found: error
