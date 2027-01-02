@@ -10,7 +10,7 @@ using ThreadmarkFresh;
 
 internal static class Checks {
     static void Require(bool ok,string message){if(!ok)throw new Exception(message);}
-    static void Main(string[] args) {
+    [STAThread] static void Main(string[] args) {
         string setup=Path.GetFullPath(args[0]),helper=Path.GetFullPath(args[1]);
         string old=Path.Combine(Plan.Local,"Threadmark-OLD-FIXTURE-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(old);

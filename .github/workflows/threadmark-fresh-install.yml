@@ -28,9 +28,14 @@ jobs:
           if (!$core.Contains('DisplayVersion = "11.0.1"')) { throw 'Unexpected installer SDK source' }
           $core.Replace('DisplayVersion = "11.0.1"','DisplayVersion = "12.0"') | Set-Content checks/SetupCore.cs -Encoding UTF8
           $refs=@('/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll','/r:Microsoft.CSharp.dll')
-          & $csc /nologo /optimize+ /codepage:65001 /target:winexe /platform:x64 /main:ThreadmarkFresh.Program /out:dist/Threadmark-Fresh-Setup.exe @refs startup120/fresh/FreshSetup.cs checks/SetupCore.cs
+          $source=(Resolve-Path startup120/fresh/FreshSetup.cs).Path
+          $sdk=(Resolve-Path checks/SetupCore.cs).Path
+          $tests=(Resolve-Path startup120/fresh/Checks.cs).Path
+          $gui=Join-Path (Resolve-Path dist).Path 'Threadmark-Fresh-Setup.exe'
+          $check=Join-Path (Resolve-Path checks).Path 'Checks.exe'
+          & $csc /nologo /optimize+ /codepage:65001 /target:winexe /platform:x64 /main:ThreadmarkFresh.Program "/out:$gui" @refs $source $sdk
           if ($LASTEXITCODE) { throw 'GUI compilation failed' }
-          & $csc /nologo /optimize+ /codepage:65001 /target:exe /platform:x64 /main:Checks /out:checks/Checks.exe @refs startup120/fresh/FreshSetup.cs startup120/fresh/Checks.cs checks/SetupCore.cs
+          & $csc /nologo /optimize+ /codepage:65001 /target:exe /platform:x64 /main:Checks "/out:$check" @refs $source $tests $sdk
           if ($LASTEXITCODE) { throw 'Checks compilation failed' }
       - name: Download and check the exact existing public installer
         shell: python
