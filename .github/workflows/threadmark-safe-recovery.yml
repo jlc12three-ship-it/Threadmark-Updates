@@ -1,0 +1,61 @@
+name: Threadmark one-time safe queue recovery
+on:
+  push:
+    branches: [verify/threadmark-safe-recovery]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'jlc12three-ship-it/Threadmark-Updates'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile GUI and verify atomic pause, locked workspace and unchanged source
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          if (!(Test-Path $csc)) { throw 'Missing .NET Framework compiler' }
+          New-Item -ItemType Directory -Path dist,checks | Out-Null
+          $refs=@('/r:System.Windows.Forms.dll','/r:System.Drawing.dll')
+          & $csc /nologo /optimize+ /target:winexe /platform:x64 /main:ThreadmarkRecovery.Program /out:dist/Threadmark-Recovery.exe @refs startup120/rescue/Recovery.cs
+          if ($LASTEXITCODE) {throw 'GUI build failed'}
+          & $csc /nologo /optimize+ /target:exe /platform:x64 /main:Tests /out:checks/RecoveryChecks.exe @refs startup120/rescue/Recovery.cs startup120/rescue/Tests.cs
+          if ($LASTEXITCODE) {throw 'Test build failed'}
+          & checks/RecoveryChecks.exe
+          if ($LASTEXITCODE) {throw 'Recovery fixture failed'}
+          (Get-FileHash dist/Threadmark-Recovery.exe -Algorithm SHA256).Hash.ToLower()+'  Threadmark-Recovery.exe' | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Threadmark-Recovery
+          path: dist/
+          if-no-files-found: error
+          retention-days: 4
+  publish:
+    needs: qualify
+    if: github.repository == 'jlc12three-ship-it/Threadmark-Updates'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Threadmark-Recovery
+          path: dist
+      - name: Publish standalone recovery helper without modifying stable update index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create threadmark-recovery-1.0.0 Threadmark-Recovery.exe SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Threadmark safe queue recovery 1.0.0" --notes "One-time recovery for a saved transcription blocked by startup. Pauses future queued jobs in the existing library; never terminates processes or changes recording/transcript content. This is not an application update."
+          gh release view threadmark-recovery-1.0.0 -R "$GITHUB_REPOSITORY" --json isPrerelease,url,assets
+          mkdir -p ../verified
+          gh release download threadmark-recovery-1.0.0 -R "$GITHUB_REPOSITORY" --dir ../verified
+          cd ../verified
+          sha256sum -c SHA256SUMS.txt
