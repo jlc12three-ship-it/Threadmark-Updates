@@ -44,12 +44,12 @@ internal static class Tests {
                     var before=Store.Inspect(home);Check(before.Lock=="Held by a process"&&!before.Paused&&before.Working==1&&before.Queued==1,"locked workspace and saved queue detected without content access");
                     var after=Store.Pause(home);Check(after.Paused&&after.Working==1&&after.Queued==1&&!owner.HasExited,"only future queue claims paused while owner remains intact");
                     Check(Store.Pause(home).Paused,"repeated recovery is idempotent");
-                    Check(File.ReadAllBytes(source)[2]==30&&File.ReadAllBytes(source).Length==4&&File.ReadAllText(Path.Combine(home,"session"))==" old-session-test","original recording and session untouched");
+                    Check(File.ReadAllBytes(source)[2]==30&&File.ReadAllBytes(source).Length==4 ,"original recording untouched while session is held");
                     owner.StandardInput.WriteLine("release");
                     Check(owner.WaitForExit(5000)&&owner.ExitCode==0,"lock owner closed normally");
                 }finally{if(!owner.HasExited){owner.StandardInput.Close();owner.WaitForExit(5000);}}
             }
-            Check(Store.Inspect(home).Lock=="Released"&&Store.Inspect(home).Paused,"pause persists after lock release");
+            Check(Store.Inspect(home).Lock=="Released"&&Store.Inspect(home).Paused&&File.ReadAllText(Path.Combine(home,"session"))==" old-session-test","pause persists and session contents remain untouched after lock release");
             // Real SQLite verifies all non-pause rows; trigger rejects anything else.
             Execute(home,"CREATE TEMP TABLE assertion(value INTEGER CHECK(value=1)); INSERT INTO assertion SELECT COUNT(*) FROM projects WHERE body='original transcript'; INSERT INTO assertion SELECT COUNT(*) FROM preferences WHERE key='other' AND value='unchanged'; INSERT INTO assertion SELECT COUNT(*) FROM work_queue WHERE project='fixture' AND state='working';");
             Check(Store.Pause(home).Paused,"repeat pause does not update project or queue rows");

@@ -31,6 +31,19 @@ jobs:
           if ($LASTEXITCODE) {throw 'Test build failed'}
           & $check
           if ($LASTEXITCODE) {throw 'Recovery fixture failed'}
+          $window=Start-Process $gui -PassThru
+          try {
+            for ($i=0;$i -lt 40 -and !$window.HasExited;$i++) {
+              $window.Refresh()
+              if ($window.MainWindowHandle -ne [IntPtr]::Zero) { break }
+              Start-Sleep -Milliseconds 250
+            }
+            if ($window.HasExited -or $window.MainWindowHandle -eq [IntPtr]::Zero) { throw 'Recovery GUI did not open' }
+            if (!$window.CloseMainWindow() -or !$window.WaitForExit(5000)) {throw 'Recovery GUI did not close'}
+            Write-Host 'PASS recovery GUI opened and exited normally'
+          } finally {
+            if (!$window.HasExited) {$window.Kill();$window.WaitForExit()}
+          }
           (Get-FileHash dist/Threadmark-Recovery.exe -Algorithm SHA256).Hash.ToLower()+'  Threadmark-Recovery.exe' | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
