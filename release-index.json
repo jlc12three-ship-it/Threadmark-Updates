@@ -1,5 +1,5 @@
 {
-  "latest": "12.0",
+  "latest": "12.0.1",
   "approved": [
     {
       "base": "10.2",
@@ -78,6 +78,12 @@
       "version": "12.0",
       "size": 456300,
       "sha256": "e2f4a15b53ef1929242617d48c4c94e64358ca9e2506dccfe46b4ec693730263"
+    },
+    {
+      "base": "12.0",
+      "version": "12.0.1",
+      "size": 534955,
+      "sha256": "ec2527d1c50c96fbcc96306fcdb32c570d25bfc33a11e19892baedd020aac297"
     }
   ]
 }
