@@ -61,12 +61,15 @@ with tempfile.TemporaryDirectory() as t:
             row=lib.import_recording('fixture.wav',{'model':'rapid','speakers':1,'language':'en'},len(raw),lambda p:p.write_bytes(raw))
             key=row['id']
             lib.update(key,stage='Preparing audio',status='working',progress=1)
+            # Simulate a crash with an unpaused queue without letting the
+            # fixture worker race the database: no notification is sent.
+            with lib.db() as db:db.execute("INSERT OR REPLACE INTO preferences VALUES('queue-paused','0')")
         finally:
             lib.stop();lib.worker.join(10)
         lib=workspace.Library()
         try:
             current=lib.metadata(key)
-            assert current['status']=='queued' and current['stage']=='Resuming saved work'
+            assert current['status']=='queued' and current['stage']=='Recovered · resume queue'
             assert lib.original_path(key).read_bytes()==raw and lib.queue_state()['paused']
             print("PASS interrupted 1% job recovers as queued without changing original audio",flush=True)
         finally:
